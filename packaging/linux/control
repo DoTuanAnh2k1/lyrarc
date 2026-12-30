@@ -1,0 +1,14 @@
+Package: lyrarc
+Version: @VERSION@
+Architecture: @ARCH@
+Maintainer: DoTuanAnh2k1 <96874463+DoTuanAnh2k1@users.noreply.github.com>
+Installed-Size: @SIZE@
+Section: sound
+Priority: optional
+Homepage: https://github.com/DoTuanAnh2k1/lyrarc
+Depends: libc6 (>= 2.39), libstdc++6, libasound2t64 | libasound2, libdbus-1-3, libfontconfig1, libfreetype6, libwayland-client0, libxcb1, libxcb-xkb1, libxkbcommon0, libxkbcommon-x11-0, libvulkan1, hicolor-icon-theme
+Recommends: mesa-vulkan-drivers, pipewire-alsa | pulseaudio, libwebkit2gtk-4.1-0
+Description: music client with lyrics on a curve
+ Streams from your music services and plays local files. Lyrics rise along a
+ curve in the cover's colors, and the cover jumps to the beat. An unofficial
+ fork of Sonora.
