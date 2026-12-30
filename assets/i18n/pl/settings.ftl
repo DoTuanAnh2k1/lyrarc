@@ -514,7 +514,7 @@ settings-team = Zespół
 settings-role-lead-maintainer = Główny developer
 settings-role-maintainer = Developer
 settings-role-contributor = Współtwórca
-settings-notice = Copyright © 2026 Sonora Contributors. Sonora jest dostarczana bez żadnej gwarancji. To wolne oprogramowanie, które możesz rozpowszechniać na warunkach GNU General Public License w wersji 3 lub nowszej. Sonora jest nieoficjalnym klientem.
+settings-notice = Lyrarc to zmodyfikowana wersja aplikacji Sonora. Copyright © 2026 Sonora Contributors. Sonora jest dostarczana bez żadnej gwarancji. To wolne oprogramowanie, które możesz rozpowszechniać na warunkach GNU General Public License w wersji 3 lub nowszej. Sonora jest nieoficjalnym klientem.
 
 # themes
 theme-system = Systemowy

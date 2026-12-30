@@ -538,7 +538,7 @@ settings-team-others = { $count ->
    *[other] a { $count } dalších přispěvatelů
 }
 settings-ai = Zjisti, jak při vývoji používáme AI
-settings-notice = Copyright © 2026 Přispěvatelé projektu Sonora. Sonora je poskytována bez jakýchkoli záruk. Jde o svobodný software a můžeš ji šířit za podmínek GNU General Public License verze 3 nebo novější. Sonora je neoficiální klient.
+settings-notice = Lyrarc je upravená verze aplikace Sonora. Copyright © 2026 Přispěvatelé projektu Sonora. Sonora je poskytována bez jakýchkoli záruk. Jde o svobodný software a můžeš ji šířit za podmínek GNU General Public License verze 3 nebo novější. Sonora je neoficiální klient.
 
 # themes
 theme-system = Podle systému

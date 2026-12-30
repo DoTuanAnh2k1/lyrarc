@@ -517,7 +517,7 @@ settings-team-others = { $count ->
     [one] i { $count } col·laborador més
    *[other] i { $count } col·laboradors més
 }
-settings-notice = Copyright © 2026, col·laboradors de Sonora. Sonora es proporciona sense cap garantia. És programari lliure i el pots redistribuir d'acord amb les condicions de la Llicència Pública General de GNU, versió 3 o posterior. Sonora és una aplicació no oficial.
+settings-notice = Lyrarc és una versió modificada de Sonora. Copyright © 2026, col·laboradors de Sonora. Sonora es proporciona sense cap garantia. És programari lliure i el pots redistribuir d'acord amb les condicions de la Llicència Pública General de GNU, versió 3 o posterior. Sonora és una aplicació no oficial.
 
 # themes
 theme-system = Del sistema
