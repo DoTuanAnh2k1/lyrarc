@@ -1,0 +1,16 @@
+.sonora-panel { padding: 14px; spacing: 12px; width: 268px; }
+.sonora-song { border-radius: 10px; padding: 4px; }
+.sonora-song:hover, .sonora-song:focus { background-color: rgba(128, 128, 128, 0.2); }
+.sonora-cover { width: 52px; height: 52px; border-radius: 8px; background-size: cover; background-color: rgba(128, 128, 128, 0.25); }
+.sonora-title { font-weight: bold; }
+.sonora-artist { font-size: 0.9em; opacity: 0.7; }
+.sonora-button { border-radius: 99px; padding: 9px; }
+.sonora-button:hover, .sonora-button:focus { background-color: rgba(128, 128, 128, 0.25); }
+.sonora-button:active { background-color: rgba(128, 128, 128, 0.4); }
+.sonora-button:checked { background-color: rgba(128, 128, 128, 0.35); color: -st-accent-color; }
+.sonora-button StIcon { icon-size: 18px; }
+.sonora-play { padding: 12px; background-color: rgba(128, 128, 128, 0.25); }
+.sonora-play StIcon { icon-size: 22px; }
+.sonora-play:hover, .sonora-play:focus { background-color: rgba(128, 128, 128, 0.4); }
+.sonora-quit { padding: 7px; }
+.sonora-quit StIcon { icon-size: 14px; }

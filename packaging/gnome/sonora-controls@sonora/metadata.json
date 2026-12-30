@@ -1,0 +1,6 @@
+{
+  "uuid": "sonora-controls@sonora",
+  "name": "Sonora Controls",
+  "description": "Playback buttons for Sonora in the top bar, in place of its tray menu.",
+  "shell-version": ["46", "47", "48", "49", "50"]
+}
