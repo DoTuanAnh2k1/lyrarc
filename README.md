@@ -2,51 +2,53 @@
 
 <img src="./.github/readme-icon.svg" alt="" width="60" height="60">
 
-<h1>Sonora</h1>
+<h1>Sonora, with a Now playing of its own</h1>
 
-<p align="center">
-  <a href="https://sonorahq.org/changelog">Changelog</a>
-  ·
-  <a href="https://sonorahq.org/docs">Docs</a>
-  ·
-  <a href="https://sonorahq.org/faq">FAQ</a>
-</p>
+An unofficial fork of [Sonora](https://github.com/sonorahq/sonora), the native music client written in Rust.
+Lyrics rise along a curve in the cover's colors, and the cover jumps to the beat.
 
-[![Build](https://img.shields.io/github/actions/workflow/status/sonorahq/sonora/release.yml?style=flat-square&label=build)](https://github.com/sonorahq/sonora/actions/workflows/release.yml)
-[![License](https://img.shields.io/github/license/sonorahq/sonora?style=flat-square&label=license&cacheSeconds=3600)](./COPYING)
-![Installs](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fsonora-stats.nolight.dev%2Fcount&query=%24.count&label=Installs&color=blue&style=flat-square)
-\
-[![Discord](https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/a8N8Tx23rV)
-[![Matrix](https://img.shields.io/badge/Matrix-000000?style=for-the-badge&logo=matrix&logoColor=white)](https://matrix.to/#/#sonora:nolight.dev)
-[![Support us](https://img.shields.io/badge/Support_us-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/R5A72AGYNZ)
+<img width="820" alt="A cover jolting to the beat with waves running out around it, beside lyrics that rise along a curve" src="./.github/screenshots/beat.gif" />
 
-### A native, familiar music streaming client
-
-Stream from your favorite services and play local files — all in one **native** app.
 </div>
+
+## What is different
+
+This fork starts from Sonora 0.55.2. Playback, sign-in, lyrics and search are Sonora's own work; what changed is the
+screen you look at while a song plays, and how you reach it from the desktop.
+
+- **Now playing opens by itself.** Pick a song and the cover, the lyrics and the queue stand side by side.
+- **Lyrics follow a curve.** Whole lines light up at once, in colors taken from the cover.
+- **The cover moves to the music** (Linux only). It jolts on each kick and sends waves out around it. Sonora listens
+  only to its own playback, never to the microphone, and keeps nothing.
+- **Leave the pointer still** and everything but the song and its lyrics fades away, window buttons included.
+- **The queue folds** down to a strip of covers.
+- **Buttons in GNOME's top bar** replace the tray's text menu.
 
 <div align="center">
     <table>
       <tr>
-        <td colspan="2">
-          <img width="1660" height="1030" alt="Fullscreen lyrics of The Emptiness Machine" src="./.github/screenshots/now-playing.png" />
+        <td width="50%">
+          <img alt="Now playing in teal, with the queue open on the right" src="./.github/screenshots/queue.png" />
+        </td>
+        <td width="50%">
+          <img alt="Now playing in red, with the queue folded down to its covers" src="./.github/screenshots/queue-folded.png" />
         </td>
       </tr>
       <tr>
-        <td width="50%">
-          <img width="1660" height="1030" alt="The Eternal Blue album with the queue open" src="./.github/screenshots/album.png" />
-        </td>
-        <td width="50%">
-          <img width="1660" height="1030" alt="The Kinokoteikoku artist page with romanized lyrics" src="./.github/screenshots/artist.png" />
+        <td colspan="2" align="center">
+          <img width="510" alt="A panel under GNOME's top bar with the cover, the song and buttons for shuffle, previous, pause, next, repeat and quit" src="./.github/screenshots/gnome-buttons.png" />
         </td>
       </tr>
     </table>
+    <sub>The songs, artists and covers in these pictures are made up.</sub>
 </div>
-<div align="center">
-    <sub>
-      Adaptive themes are optional. Everything is (or will be) customizable.
-    </sub>
-</div>
+
+| Key | In Now playing |
+| --- | --- |
+| `F` | Open or close it |
+| `F11` | Fill the whole screen |
+| `L` | Show or hide the lyrics |
+| `Q` | Fold or unfold the queue |
 
 > [!IMPORTANT]
 > **Sonora is not a piracy tool.**
@@ -59,135 +61,41 @@ Stream from your favorite services and play local files — all in one **native*
 
 ## Installation
 
-### macOS
+There are no ready-made downloads of this fork, so build it from source. It is used and tested on Ubuntu with GNOME
+on Wayland; macOS and Windows are untested. For the original app, with packages for every system, go to
+[sonorahq/sonora](https://github.com/sonorahq/sonora#installation).
 
-Install with [Brew](https://brew.sh/):
-
-```sh
-brew install --cask nolight132/tap/sonora
-```
-
-Or install the [disk image](https://github.com/sonorahq/sonora/releases/latest), which updates itself.
-
-### Linux
-
-#### Arch
-
-Install from the AUR with your AUR helper of choice:
+You need [rustup](https://rustup.rs), a C++ compiler, `cmake`, `pkg-config`, a Vulkan driver and the development
+packages for ALSA, D-Bus, fontconfig, libxkbcommon, libxcb, libX11 and SQLite.
 
 ```sh
-yay -S sonora-bin
+git clone https://github.com/DoTuanAnh2k1/sonora.git
+cd sonora
+cargo build --release --locked --package sonora
+
+install -Dm755 target/release/sonora ~/.local/bin/sonora
+install -Dm644 assets/linux/sonora.desktop ~/.local/share/applications/sonora.desktop
+install -Dm644 assets/linux/sonora.svg ~/.local/share/icons/hicolor/scalable/apps/sonora.svg
 ```
 
-Or:
+`~/.local/bin` has to be on your `PATH`. This build does not update itself: pull and build again for a newer one.
+
+### Buttons in the top bar
+
+The buttons are a small GNOME Shell extension for GNOME 46 to 50:
 
 ```sh
-yay -S sonora
+mkdir -p ~/.local/share/gnome-shell/extensions
+cp -r packaging/gnome/sonora-controls@sonora ~/.local/share/gnome-shell/extensions/
 ```
 
-#### Flatpak
+Log out and back in, then turn it on:
 
 ```sh
-flatpak install --user https://sonorahq.github.io/sonora/sonora.flatpakref
+gnome-extensions enable sonora-controls@sonora
 ```
 
-#### Snap
-
-Install from the [Snap Store](https://snapcraft.io/sonora): 
-
-```sh
-sudo snap install sonora
-```
-
-#### AppImage
-
-Download from the [latest release](https://github.com/sonorahq/sonora/releases/latest), make it executable and run
-it:
-
-```sh
-chmod +x sonora-*.AppImage
-./sonora-*.AppImage
-```
-
-#### Other distributions
-
-Some distributions package Sonora themselves. [Repology](https://repology.org/project/sonora/versions) lists them.
-
-[![Packaging status](https://repology.org/badge/vertical-allrepos/sonora.svg)](https://repology.org/project/sonora/versions)
-
-### Nix
-
-Pick a channel with the input's ref and install `inputs.sonora.packages.${system}.default`:
-
-```nix
-inputs.sonora.url = "github:sonorahq/sonora/stable";   # the latest release
-inputs.sonora.url = "github:sonorahq/sonora/nightly";  # the nightly
-inputs.sonora.url = "github:sonorahq/sonora";          # main
-```
-
-Every channel is built for x86_64-linux and aarch64-linux and pushed to a binary cache, and `stable` only moves to a
-release once its build is there. Trust the cache and Nix downloads Sonora instead of compiling it:
-
-```nix
-nix.settings = {
-  extra-substituters = [ "https://sonora.cachix.org" ];
-  extra-trusted-public-keys = [ "sonora.cachix.org-1:qbPeDsvZPbwUWHpQS5Oe0bjz5oHAVscHem+MCzwrc9Q=" ];
-};
-```
-
-Building from source on macOS needs Xcode added to the Nix store, because the shaders compile with Apple's Metal compiler.
-
-Configuration with NixOS or Home Manager is provided by the module under `programs.sonora`.
-
-```nix
-{ inputs, ... }: {
-  imports = [ inputs.sonora.nixosModules.default ]; # NixOS
-  # imports = [ inputs.sonora.homeModules.default ]; # Home Manager
-  programs.sonora = {
-    enable = true;
-    settings = {
-      general.provider = "youtube";
-      playback.gapless = true;
-      appearance.theme = "dark";
-    };
-  };
-}
-```
-
-### Windows
-
-#### WinGet
-
-Install with [WinGet](https://github.com/microsoft/winget-cli), which comes with Windows 10 and 11:
-
-```powershell
-winget install SonoraHQ.Sonora
-```
-
-#### Installer
-
-Download and run the [installer](https://github.com/sonorahq/sonora/releases/latest/download/Sonora-Setup.exe),
-or the [ARM installer](https://github.com/sonorahq/sonora/releases/latest/download/Sonora-Setup-arm64.exe)
-on Windows on ARM.
-
-#### Portable
-
-Download the latest `windows-msvc.exe` for your architecture from [Releases](https://github.com/sonorahq/sonora/releases/latest).
-
-### Nightly
-
-[Nightly builds](https://github.com/sonorahq/sonora/releases/tag/nightly-build) are available.
-
-```sh
-brew install --cask nolight132/tap/sonora-nightly
-yay -S sonora-nightly-bin
-nix run github:sonorahq/sonora/nightly
-```
-
-## Community
-
-Feel free to join our [Discord](https://discord.gg/a8N8Tx23rV) server and [Matrix](https://matrix.to/#/#sonora:nolight.dev) space.
-Discord is the primary one, but we do have a Matrix bridge.
+Without it, the tray icon still opens a short text menu.
 
 ## Translations
 
@@ -195,72 +103,51 @@ Discord is the primary one, but we do have a Matrix bridge.
 
 | Language | Translated | Coverage |
 | --- | --- | --- |
-| English (`en-US`) | 1724/1724 | 100% |
-| Deutsch (`de`) | 1427/1724 | 83% |
-| Español (`es`) | 1673/1724 | 97% |
-| Català (`ca`) | 1432/1724 | 83% |
-| Français (`fr`) | 1399/1724 | 81% |
-| Italiano (`it`) | 1399/1724 | 81% |
-| Bahasa Indonesia (`id`) | 1685/1724 | 98% |
-| 日本語 (`ja`) | 1399/1724 | 81% |
-| 한국어 (`ko`) | 1724/1724 | 100% |
-| Русский (`ru`) | 1478/1724 | 86% |
-| Українська (`uk`) | 1418/1724 | 82% |
-| Polski (`pl`) | 1399/1724 | 81% |
-| Čeština (`cs`) | 1500/1724 | 87% |
-| Português (Brasil) (`pt-BR`) | 1399/1724 | 81% |
-| Português (Portugal) (`pt-PT`) | 1399/1724 | 81% |
-| 简体中文 (`zh-CN`) | 1399/1724 | 81% |
-| 繁體中文 (`zh-TW`) | 1670/1724 | 97% |
-| Türkçe (`tr`) | 1691/1724 | 98% |
-| Shqip (`sq`) | 1399/1724 | 81% |
-| Tiếng Việt (`vi`) | 1399/1724 | 81% |
-| فارسی (`fa`) | 1685/1724 | 98% |
+| English (`en-US`) | 1730/1730 | 100% |
+| Deutsch (`de`) | 1484/1730 | 86% |
+| Español (`es`) | 1673/1730 | 97% |
+| Català (`ca`) | 1432/1730 | 83% |
+| Français (`fr`) | 1399/1730 | 81% |
+| Italiano (`it`) | 1399/1730 | 81% |
+| Bahasa Indonesia (`id`) | 1685/1730 | 97% |
+| 日本語 (`ja`) | 1399/1730 | 81% |
+| 한국어 (`ko`) | 1724/1730 | 100% |
+| Русский (`ru`) | 1478/1730 | 85% |
+| Українська (`uk`) | 1418/1730 | 82% |
+| Polski (`pl`) | 1399/1730 | 81% |
+| Čeština (`cs`) | 1500/1730 | 87% |
+| Português (Brasil) (`pt-BR`) | 1399/1730 | 81% |
+| Português (Portugal) (`pt-PT`) | 1399/1730 | 81% |
+| 简体中文 (`zh-CN`) | 1399/1730 | 81% |
+| 繁體中文 (`zh-TW`) | 1670/1730 | 97% |
+| Türkçe (`tr`) | 1691/1730 | 98% |
+| Shqip (`sq`) | 1399/1730 | 81% |
+| Tiếng Việt (`vi`) | 1403/1730 | 81% |
+| فارسی (`fa`) | 1685/1730 | 97% |
 
 <!-- i18n:end -->
 
-## Star History
-
-<a href="https://www.star-history.com/?repos=sonorahq%2Fsonora&type=date&logscale=&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=sonorahq/sonora&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=sonorahq/sonora&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=sonorahq/sonora&type=date&legend=top-left" />
- </picture>
-</a>
-
 ## Credits
 
-Sonora is built with the help of some incredible open-source projects, including:
+Almost everything here is the work of the [Sonora contributors](https://github.com/sonorahq/sonora/graphs/contributors).
+If you like the app, support [the original project](https://github.com/sonorahq/sonora). Please report problems with
+this fork here and not to them.
 
-- [Zed](https://github.com/zed-industries/zed) — a wonderful editor (~~ab~~)used by all core team members. Conveniently provides `gpui` — their native Rust rendering stack.
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) — certain YouTube ideas implemented in [ytmusic-rs](https://github.com/sonorahq/ytmusic-rs) :)
-
-## Code signing policy
-
-Free code signing provided by [SignPath.io](https://signpath.io), certificate by
-[SignPath Foundation](https://signpath.org).
-
-The Windows executable and installer are built by GitHub Actions from this repository and signed
-through SignPath. The macOS app and disk image are built the same way, signed with Sonora's
-Developer ID certificate and notarized by Apple.
-
-- Reviewers: members of sonorahq
-- Approvers: [@nolight132](https://github.com/nolight132)
-
-What Sonora sends over the network, and to whom, is described in the
-[privacy policy](docs/PRIVACY.md).
+Sonora itself is built with the help of [Zed](https://github.com/zed-industries/zed) and its `gpui`, and
+[yt-dlp](https://github.com/yt-dlp/yt-dlp), among others. What it sends over the network, and to whom, is described in
+its [privacy policy](docs/PRIVACY.md).
 
 ## License
 
-Copyright (C) 2026 Sonora Contributors.
+Copyright (C) 2026 Sonora Contributors. Modified in December 2026 for this fork.
 
 Sonora is free software, released under the [GNU General Public License version
 3 or later](COPYING).
 
 Sonora is an unofficial client.
 
-The binary also embeds the [Inter](https://github.com/rsms/inter) typeface (SIL
+The binary also embeds the [Inter](https://github.com/rsms/inter) and
+[Bricolage Grotesque](https://github.com/ateliertriay/bricolage) typefaces (SIL
 Open Font License 1.1) and four interchangeable icon sets:
 [Lucide](https://lucide.dev) (ISC), [Iconoir](https://iconoir.com) (MIT),
 [Remix Icon](https://remixicon.com) 4.8.0 (Apache 2.0) and the

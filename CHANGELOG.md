@@ -7,6 +7,28 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Now playing sets the song, its lyrics and the queue side by side.
+- Fold the queue in Now playing down to its covers.
+- A button in Now playing fills the whole screen.
+- A GNOME extension puts playback buttons under Sonora's icon in the top bar.
+- Now playing's cover jolts to the beat on Linux and sends waves out around it.
+
+### Changed
+
+- Picking something to play opens Now playing.
+- Lyrics and the queue open in Now playing instead of a sidebar.
+- Now playing's lyrics rise along a curve in the cover's colors.
+- Wrapped lyrics break into rows of about the same length.
+- Now playing's lyrics stand in the middle of the room they have.
+- Clicking the tray icon on Linux opens a shorter menu at once.
+- Now playing's queue and window buttons hide with its controls.
+
+### Fixed
+
+- Shuffle, repeat and volume set from a desktop widget on Linux no longer show their old value.
+
 ## [0.55.2] - 2026-12-27
 
 ### Added
