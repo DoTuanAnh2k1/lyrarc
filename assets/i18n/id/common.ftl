@@ -109,7 +109,7 @@ downloads-cancel-all = Batalkan semua unduhan
 app-sign-out = Keluar
 app-quit = Tutup Aplikasi
 app-settings = Pengaturan…
-app-hide = Sembunyikan Sonora
+app-hide = Sembunyikan Lyrarc
 app-hide-others = Sembunyikan Lainnya
 app-show-all = Tampilkan Semua
 app-edit = Edit
@@ -122,7 +122,7 @@ window-maximize = Maksimalkan
 window-restore = Kembalikan
 
 # tray menu
-tray-show = Tampilkan Sonora
+tray-show = Tampilkan Lyrarc
 tray-play = Putar
 tray-pause = Jeda
 
@@ -288,6 +288,6 @@ count-folders =
         [one] { $count } folder
        *[other] { $count } folder
     }
-autostart-reason = Buka Sonora saat Anda masuk
+autostart-reason = Buka Lyrarc saat Anda masuk
 
 account-view = Lihat akun

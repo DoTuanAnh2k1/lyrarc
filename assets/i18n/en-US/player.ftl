@@ -193,10 +193,10 @@ likers-more = Liked by { $first }, { $second } and { $others ->
    *[other] { $others } more you follow
 }
 
-mini-player-title = Sonora mini player
+mini-player-title = Lyrarc mini player
 mini-player-new = Open mini player
 mini-player-main = Show main window
 
 # the audio stream, as volume mixers list it
-output-stream-track = Sonora · { $title } - { $artists }
-output-stream-title = Sonora · { $title }
+output-stream-track = Lyrarc · { $title } - { $artists }
+output-stream-title = Lyrarc · { $title }

@@ -1,6 +1,6 @@
-// Playback buttons for Sonora in GNOME's top bar. A tray menu can only list lines of text, so this
-// stands in for it: the song, its buttons and nothing else. It talks to Sonora over MPRIS, shows only
-// while Sonora runs, and takes Sonora's own tray icon out of sight for as long as it does.
+// Playback buttons for Lyrarc in GNOME's top bar. A tray menu can only list lines of text, so this
+// stands in for it: the song, its buttons and nothing else. It talks to Lyrarc over MPRIS, shows only
+// while Lyrarc runs, and takes Lyrarc's own tray icon out of sight for as long as it does.
 
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -15,13 +15,13 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-const NAME = 'org.mpris.MediaPlayer2.sonora';
+const NAME = 'org.mpris.MediaPlayer2.lyrarc';
 const PATH = '/org/mpris/MediaPlayer2';
 const PLAYER = 'org.mpris.MediaPlayer2.Player';
 const APP = 'org.mpris.MediaPlayer2';
-const DESKTOP = 'sonora.desktop';
-// what Sonora calls itself in the tray
-const TRAY_ID = 'sonora';
+const DESKTOP = 'lyrarc.desktop';
+// what Lyrarc calls itself in the tray
+const TRAY_ID = 'lyrarc';
 const REPEATS = ['None', 'Playlist', 'Track'];
 const DIMMED = 130;
 
@@ -38,7 +38,7 @@ function box(vertical, spacing, style = '') {
 
 function button(icon, name, style, clicked) {
     const made = new St.Button({
-        style_class: `sonora-button ${style}`,
+        style_class: `lyrarc-button ${style}`,
         child: new St.Icon({icon_name: icon}),
         accessible_name: name,
         can_focus: true,
@@ -62,24 +62,24 @@ function line(style) {
 }
 
 const Controls = GObject.registerClass(
-class SonoraControls extends PanelMenu.Button {
+class LyrarcControls extends PanelMenu.Button {
     _init() {
-        super._init(0.5, 'Sonora');
+        super._init(0.5, 'Lyrarc');
         this.add_child(new St.Icon({
-            icon_name: 'sonora',
+            icon_name: 'lyrarc',
             fallback_icon_name: 'audio-x-generic-symbolic',
             style_class: 'system-status-icon',
         }));
 
-        const panel = box(true, 12, 'sonora-panel');
+        const panel = box(true, 12, 'lyrarc-panel');
         const section = new PopupMenu.PopupMenuSection();
         section.actor.add_child(panel);
         this.menu.addMenuItem(section);
 
         const top = box(false, 6);
-        this._cover = new St.Widget({style_class: 'sonora-cover'});
-        this._title = line('sonora-title');
-        this._artist = line('sonora-artist');
+        this._cover = new St.Widget({style_class: 'lyrarc-cover'});
+        this._title = line('lyrarc-title');
+        this._artist = line('lyrarc-artist');
         const words = box(true, 2);
         words.y_align = Clutter.ActorAlign.CENTER;
         words.add_child(this._title);
@@ -88,9 +88,9 @@ class SonoraControls extends PanelMenu.Button {
         inside.add_child(this._cover);
         inside.add_child(words);
         const song = new St.Button({
-            style_class: 'sonora-song',
+            style_class: 'lyrarc-song',
             child: inside,
-            accessible_name: 'Sonora',
+            accessible_name: 'Lyrarc',
             can_focus: true,
             x_expand: true,
         });
@@ -99,7 +99,7 @@ class SonoraControls extends PanelMenu.Button {
             Shell.AppSystem.get_default().lookup_app(DESKTOP)?.activate();
         });
         top.add_child(song);
-        const quit = button('system-shutdown-symbolic', 'Quit Sonora', 'sonora-quit', () => {
+        const quit = button('system-shutdown-symbolic', 'Quit Lyrarc', 'lyrarc-quit', () => {
             this.menu.close();
             this._call(APP, 'Quit');
         });
@@ -111,7 +111,7 @@ class SonoraControls extends PanelMenu.Button {
         row.x_align = Clutter.ActorAlign.CENTER;
         this._shuffle = button('media-playlist-shuffle-symbolic', 'Shuffle', '', () =>
             this._set('Shuffle', GLib.Variant.new_boolean(!this._get('Shuffle'))));
-        this._play = button('media-playback-start-symbolic', 'Play', 'sonora-play', () =>
+        this._play = button('media-playback-start-symbolic', 'Play', 'lyrarc-play', () =>
             this._call(PLAYER, 'PlayPause'));
         this._repeat = button('media-playlist-repeat-symbolic', 'Repeat', '', () => {
             const now = REPEATS.indexOf(this._get('LoopStatus'));
@@ -130,7 +130,7 @@ class SonoraControls extends PanelMenu.Button {
         this.visible = false;
     }
 
-    // Follows `proxy`, or stands aside while Sonora does not run.
+    // Follows `proxy`, or stands aside while Lyrarc does not run.
     follow(proxy) {
         this._proxy?.disconnectObject(this);
         this._proxy = proxy;
@@ -161,14 +161,14 @@ class SonoraControls extends PanelMenu.Button {
                 try {
                     bus.call_finish(result);
                 } catch (error) {
-                    console.warn(`sonora-controls: ${method}: ${error.message}`);
+                    console.warn(`lyrarc-controls: ${method}: ${error.message}`);
                 }
             });
     }
 
     _refresh() {
         const song = this._proxy?.get_cached_property('Metadata')?.recursiveUnpack() ?? {};
-        this._title.text = song['xesam:title'] || 'Sonora';
+        this._title.text = song['xesam:title'] || 'Lyrarc';
         this._artist.text = (song['xesam:artist'] ?? []).join(', ');
         this._artist.visible = this._artist.text !== '';
         const art = song['mpris:artUrl'];
@@ -194,7 +194,7 @@ class SonoraControls extends PanelMenu.Button {
     }
 });
 
-export default class SonoraControlsExtension extends Extension {
+export default class LyrarcControlsExtension extends Extension {
     enable() {
         this._controls = new Controls();
         Main.panel.addToStatusArea(this.uuid, this._controls);
@@ -235,7 +235,7 @@ export default class SonoraControlsExtension extends Extension {
                     this._cover();
                 } catch (error) {
                     if (!cancel.is_cancelled())
-                        console.warn(`sonora-controls: ${error.message}`);
+                        console.warn(`lyrarc-controls: ${error.message}`);
                 }
             });
     }
@@ -261,7 +261,7 @@ export default class SonoraControlsExtension extends Extension {
         this._cover();
     }
 
-    // Takes Sonora's tray icon out of sight while the buttons stand in for it. Only the space it
+    // Takes Lyrarc's tray icon out of sight while the buttons stand in for it. Only the space it
     // stands in is hidden: the icon itself is left as the tray keeps it.
     _cover() {
         for (const icon of this._met) {

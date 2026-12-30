@@ -13,6 +13,8 @@ const AGENT: &str = concat!(
     env!("CARGO_PKG_VERSION"),
     " (https://github.com/sonorahq/sonora)"
 );
+/// Whether first launches are counted. The counter is Sonora's own, and a fork would distort it.
+const COUNTED: bool = false;
 const REPORTED: &str = "reported_usage";
 const LOGGED_IN: &str = "logged_in_once";
 const PATIENCE: Duration = Duration::from_secs(10);
@@ -113,7 +115,7 @@ impl Usage {
     }
 
     pub fn asking(&self) -> bool {
-        self.loaded && !self.settled && !self.logged_in
+        COUNTED && self.loaded && !self.settled && !self.logged_in
     }
 
     pub fn consented(&self) -> bool {

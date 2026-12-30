@@ -164,7 +164,7 @@ impl Line {
         }))?;
         line.version = auth.version.min(protocol::MAX_VERSION);
         let mut props = Props::new();
-        props.set(Prop::ApplicationName, c"Sonora");
+        props.set(Prop::ApplicationName, c"Lyrarc");
         line.ask::<SetClientNameReply>(&Command::SetClientName(props))?;
         Ok(line)
     }

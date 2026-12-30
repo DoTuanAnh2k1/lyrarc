@@ -110,7 +110,7 @@ downloads-cancel-all = Cancelar todos os downloads
 app-sign-out = Sair
 app-quit = Sair do aplicativo
 app-settings = Ajustes…
-app-hide = Ocultar Sonora
+app-hide = Ocultar Lyrarc
 app-hide-others = Ocultar outros
 app-show-all = Mostrar tudo
 app-edit = Editar
@@ -123,7 +123,7 @@ window-maximize = Maximizar
 window-restore = Restaurar
 
 # tray menu
-tray-show = Mostrar Sonora
+tray-show = Mostrar Lyrarc
 tray-play = Tocar
 tray-pause = Pausar
 

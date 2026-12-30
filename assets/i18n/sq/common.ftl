@@ -110,7 +110,7 @@ downloads-cancel-all = Anulo të gjitha shkarkimet
 app-sign-out = Dil
 app-quit = Dil nga aplikacioni
 app-settings = Cilësimet…
-app-hide = Fshih Sonora
+app-hide = Fshih Lyrarc
 app-hide-others = Fshih të tjerat
 app-show-all = Shfaq të gjitha
 app-edit = Ndrysho
@@ -123,7 +123,7 @@ window-maximize = Maksimizo
 window-restore = Rikthe
 
 # tray menu
-tray-show = Shfaq Sonora
+tray-show = Shfaq Lyrarc
 tray-play = Luaj
 tray-pause = Pauzë
 

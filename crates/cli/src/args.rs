@@ -21,9 +21,9 @@ use crate::item;
 /// shapes are kept apart and joined in `into_command`.
 #[derive(Parser)]
 #[command(
-    name = "sonora",
+    name = "lyrarc",
     about = "A native, familiar music streaming client",
-    override_usage = "sonora [FILE_OR_LINK]...\n       sonora [--json] <COMMAND>",
+    override_usage = "lyrarc [FILE_OR_LINK]...\n       lyrarc [--json] <COMMAND>",
     disable_help_subcommand = true,
     disable_version_flag = true,
     arg = Arg::new("version")
@@ -57,7 +57,7 @@ impl Refusal {
 /// Edits of the play order, available under `sonora queue`.
 #[derive(Subcommand)]
 enum QueueEdit {
-    /// Remove an upcoming row by the `uid` printed in `sonora queue --json`.
+    /// Remove an upcoming row by the `uid` printed in `lyrarc queue --json`.
     Remove { uid: String },
     /// Move an upcoming row to a gap in the upcoming queue.
     Move { uid: String, gap: usize },
@@ -172,7 +172,7 @@ enum Sub {
     Providers,
     /// Print the current provider, or switch to one that has an account.
     Provider {
-        /// A provider as `sonora providers` lists it, such as `spotify`.
+        /// A provider as `lyrarc providers` lists it, such as `spotify`.
         slug: Option<String>,
     },
     /// Print the Sonora Session Sonora is in, or start, join or leave one.
@@ -337,7 +337,7 @@ pub fn completions(shell: Shell) {
     // the version only has to be there for `-v` to build, a script never shows it
     let mut command = Args::command().version(env!("CARGO_PKG_VERSION"));
     let mut script = Vec::new();
-    clap_complete::generate(shell, &mut command, "sonora", &mut script);
+    clap_complete::generate(shell, &mut command, "lyrarc", &mut script);
     io::stdout().write_all(&script).ok();
 }
 

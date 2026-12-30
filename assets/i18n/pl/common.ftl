@@ -112,7 +112,7 @@ downloads-cancel-all = Anuluj wszystkie pobierania
 app-sign-out = Wyloguj się
 app-quit = Zakończ
 app-settings = Ustawienia…
-app-hide = Ukryj Sonora
+app-hide = Ukryj Lyrarc
 app-hide-others = Ukryj pozostałe
 app-show-all = Pokaż wszystkie
 app-edit = Edycja
@@ -125,7 +125,7 @@ window-maximize = Maksymalizuj
 window-restore = Przywróć
 
 # tray menu
-tray-show = Pokaż Sonorę
+tray-show = Pokaż Lyrarc
 tray-play = Odtwarzaj
 tray-pause = Wstrzymaj
 

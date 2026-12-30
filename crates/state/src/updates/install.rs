@@ -109,7 +109,7 @@ impl Install {
             #[cfg(target_os = "macos")]
             Self::Bundle(bundle) => Some(bundle.with_file_name(".Sonora.app.update")),
             #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-            Self::AppImage(image) => Some(image.with_file_name(".sonora-update.AppImage")),
+            Self::AppImage(image) => Some(image.with_file_name(".lyrarc-update.AppImage")),
             _ => None,
         }
     }

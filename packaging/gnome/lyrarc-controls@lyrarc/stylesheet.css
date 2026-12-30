@@ -1,0 +1,16 @@
+.lyrarc-panel { padding: 14px; spacing: 12px; width: 268px; }
+.lyrarc-song { border-radius: 10px; padding: 4px; }
+.lyrarc-song:hover, .lyrarc-song:focus { background-color: rgba(128, 128, 128, 0.2); }
+.lyrarc-cover { width: 52px; height: 52px; border-radius: 8px; background-size: cover; background-color: rgba(128, 128, 128, 0.25); }
+.lyrarc-title { font-weight: bold; }
+.lyrarc-artist { font-size: 0.9em; opacity: 0.7; }
+.lyrarc-button { border-radius: 99px; padding: 9px; }
+.lyrarc-button:hover, .lyrarc-button:focus { background-color: rgba(128, 128, 128, 0.25); }
+.lyrarc-button:active { background-color: rgba(128, 128, 128, 0.4); }
+.lyrarc-button:checked { background-color: rgba(128, 128, 128, 0.35); color: -st-accent-color; }
+.lyrarc-button StIcon { icon-size: 18px; }
+.lyrarc-play { padding: 12px; background-color: rgba(128, 128, 128, 0.25); }
+.lyrarc-play StIcon { icon-size: 22px; }
+.lyrarc-play:hover, .lyrarc-play:focus { background-color: rgba(128, 128, 128, 0.4); }
+.lyrarc-quit { padding: 7px; }
+.lyrarc-quit StIcon { icon-size: 14px; }

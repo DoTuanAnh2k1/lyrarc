@@ -131,7 +131,7 @@ downloads-cancel-all = Cancelar todas las descargas
 app-sign-out = Cerrar sesión
 app-quit = Salir
 app-settings = Ajustes…
-app-hide = Ocultar Sonora
+app-hide = Ocultar Lyrarc
 app-hide-others = Ocultar otros
 app-show-all = Mostrar todo
 app-edit = Edición
@@ -144,7 +144,7 @@ window-maximize = Maximizar
 window-restore = Restaurar
 
 # tray menu
-tray-show = Mostrar Sonora
+tray-show = Mostrar Lyrarc
 tray-play = Reproducir
 tray-pause = Pausar
 
@@ -293,4 +293,4 @@ nav-return-top = Volver arriba
 
 # power
 wake-reason = Se está reproduciendo música
-autostart-reason = Abrir Sonora al iniciar sesión
+autostart-reason = Abrir Lyrarc al iniciar sesión

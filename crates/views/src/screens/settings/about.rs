@@ -21,7 +21,8 @@ const APP_ICON: &str = "brand/sonora.svg";
 /// How large a team member's avatar draws, as a share of a list thumbnail.
 const AVATAR: f32 = 1.2;
 const LICENSE_URL: &str = "https://www.gnu.org/licenses/gpl-3.0.html";
-const SOURCE_URL: &str = "https://github.com/sonorahq/sonora";
+const NAME: &str = "Lyrarc";
+const SOURCE_URL: &str = "https://github.com/DoTuanAnh2k1/lyrarc";
 const CONTRIBUTORS_URL: &str = "https://github.com/sonorahq/sonora/graphs/contributors";
 const AI_URL: &str = "https://sonorahq.org/docs/ai";
 /// How many faces stand for the contributors outside the team.
@@ -259,11 +260,7 @@ impl SettingsView {
             .items_center()
             .gap_5()
             .child(img(APP_ICON).size(tile).flex_none())
-            .child(
-                Label::new(t!("common-sonora"))
-                    .title()
-                    .heading("settings-about-name", 2),
-            )
+            .child(Label::new(NAME).title().heading("settings-about-name", 2))
     }
 
     pub(super) fn notice(&self, cx: &Context<Self>) -> impl IntoElement {

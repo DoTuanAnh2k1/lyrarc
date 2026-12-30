@@ -14,8 +14,8 @@ use tokio::sync::mpsc;
 use super::{BUS_NAME, Command, DISPLAY_NAME};
 use crate::{PlaybackState, Repeat, Shelf, Sonora};
 
-/// The desktop entry a native install ships, `sonora.desktop`.
-const DESKTOP_ENTRY: &str = "sonora";
+/// The desktop entry a native install ships, `lyrarc.desktop`.
+const DESKTOP_ENTRY: &str = "lyrarc";
 
 /// A change to publish on the MPRIS player, applied in the order it was sent.
 enum Update {
@@ -108,7 +108,7 @@ impl Controls {
     }
 }
 
-/// Registers `org.mpris.MediaPlayer2.sonora` and routes every request the player accepts
+/// Registers `org.mpris.MediaPlayer2.lyrarc` and routes every request the player accepts
 /// into `commands`.
 ///
 /// Once a property is set, zbus announces it again with the value the player holds by then. That
