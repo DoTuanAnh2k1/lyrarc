@@ -12,8 +12,8 @@ use music::features::Playcounts;
 use router::{Destination, LibraryTab, NavigationEvent, back, forward, navigate};
 use state::{
     ArtistDetail, BrowsePage, Detail, FolderShuffle, GenreDetails, Genres, HistoryState, Home, Io,
-    Library, LibraryState, Network, Playback, Profile, Queue, Reconnected, SYSTEM_FONT, Scan,
-    Search, Session, SessionState, Shelf, SideTab, SongDetail, Sonora,
+    Library, LibraryState, Network, Playback, PlaybackEvent, Profile, Queue, Reconnected,
+    SYSTEM_FONT, Scan, Search, Session, SessionState, Shelf, SideTab, SongDetail, Sonora,
 };
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 use ui::WindowFrame;
@@ -291,6 +291,13 @@ impl Root {
         })
         .detach();
 
+        cx.subscribe(&playback, |this, _, event: &PlaybackEvent, cx| {
+            if let PlaybackEvent::Picked = event {
+                this.open_now_playing(cx);
+            }
+        })
+        .detach();
+
         cx.subscribe(&Network::global(cx), |this, _, _: &Reconnected, cx| {
             this.reload(cx)
         })
@@ -383,6 +390,9 @@ impl Root {
                 .shells
                 .workspace
                 .update(cx, |workspace, cx| workspace.toggle_sidebar_right(cx)),
+            TitleBarEvent::Stirred => {
+                (this.shells.fullscreen).update(cx, |player, cx| player.wake(cx));
+            }
         })
         .detach();
 
@@ -672,7 +682,22 @@ impl Root {
         toolbar.update(cx, |toolbar, cx| toolbar.focus(window, cx));
     }
 
-    fn show_side(&self, tab: SideTab, cx: &mut Context<Self>) {
+    /// Brings up Now playing over the page, unless it shows already or nobody is signed in.
+    fn open_now_playing(&mut self, cx: &mut Context<Self>) {
+        if !self.signing_in && matches!(self.view, RootView::Workspace) {
+            navigate(Destination::Fullscreen, cx);
+        }
+    }
+
+    /// Shows `tab` from its key or its button. The lyrics and the queue live in Now playing, and
+    /// the right sidebar keeps the rest.
+    fn show_side(&mut self, tab: SideTab, cx: &mut Context<Self>) {
+        if matches!(tab, SideTab::Lyrics | SideTab::Queue) {
+            self.shells
+                .fullscreen
+                .update(cx, |fullscreen, cx| fullscreen.reveal(tab, cx));
+            return self.open_now_playing(cx);
+        }
         self.shells
             .workspace
             .update(cx, |workspace, cx| workspace.show_side(tab, cx));

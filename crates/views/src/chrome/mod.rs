@@ -21,7 +21,9 @@ mod toolbar;
 pub(crate) mod tools;
 pub(crate) mod wallpaper;
 
-pub(crate) use aside::{Aside, PerchMoved, VerseLook, verse, verse_gap, verse_sizes};
+pub(crate) use aside::{
+    Aside, PerchMoved, VerseLook, cover_colours, verse, verse_gap, verse_sizes,
+};
 pub(crate) use comments::Comments;
 pub(crate) use jam::{JamCode, JamInvite, JamJoin};
 pub(crate) use members::Members;

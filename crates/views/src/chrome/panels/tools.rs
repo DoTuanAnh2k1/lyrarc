@@ -397,7 +397,8 @@ impl Tool for MiniPlayer {
     }
 }
 
-/// A tab of the right panel, shown only while the window has room for the panel.
+/// The lyrics and the queue of Now playing, or a tab of the right panel, which shows only while the
+/// window has room for the panel.
 struct Side(SideTab);
 
 impl Tool for Side {
@@ -419,11 +420,11 @@ impl Tool for Side {
         }
     }
 
-    /// Lyrics show while they are turned on, and comments only while the song playing can have
+    /// Lyrics and the queue open Now playing, which every window has room for. Lyrics show while they are turned on, and comments only while the song playing can have
     /// any.
     fn present(&self, window: &Window, cx: &App) -> bool {
         let sonora = Sonora::global(cx);
-        SidebarRight::available(window)
+        (!SidebarRight::holds(self.0) || SidebarRight::available(window))
             && match self.0 {
                 SideTab::Lyrics => sonora.settings.read(cx).lyrics_enabled(),
                 SideTab::Comments => sonora.comments.read(cx).available(cx),
@@ -433,7 +434,11 @@ impl Tool for Side {
 
     fn on(&self, cx: &App) -> Option<bool> {
         let settings = Sonora::global(cx).settings.read(cx);
-        Some(settings.sidebar_right_open() && settings.sidebar_right_tab() == self.0)
+        Some(
+            SidebarRight::holds(self.0)
+                && settings.sidebar_right_open()
+                && settings.sidebar_right_tab() == self.0,
+        )
     }
 
     fn follows_fullscreen(&self) -> bool {

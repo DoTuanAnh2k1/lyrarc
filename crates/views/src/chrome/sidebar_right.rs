@@ -36,8 +36,10 @@ impl SidebarRight {
     ) -> Self {
         let settings = Sonora::global(cx).settings.clone();
         let width = px(settings.read(cx).sidebar_right_width()).clamp(MIN_WIDTH, MAX_WIDTH);
-        let open = settings.read(cx).sidebar_right_open();
         let tab = settings.read(cx).sidebar_right_tab();
+        // The lyrics and the queue moved into Now playing, so a sidebar left open on them starts
+        // closed.
+        let open = settings.read(cx).sidebar_right_open() && Self::holds(tab);
         // the shared view starts on the queue while the members or the comments are what shows
         let shown = match tab {
             SideTab::Members | SideTab::Comments => SideTab::Queue,
@@ -76,6 +78,11 @@ impl SidebarRight {
         };
         sidebar.attend(cx);
         sidebar
+    }
+
+    /// Whether `tab` shows here rather than in Now playing.
+    pub(crate) fn holds(tab: SideTab) -> bool {
+        matches!(tab, SideTab::Members | SideTab::Comments)
     }
 
     pub(crate) fn is_open(&self) -> bool {

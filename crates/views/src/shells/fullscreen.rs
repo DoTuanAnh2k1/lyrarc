@@ -17,17 +17,17 @@ use input::{
 };
 use router::{Destination, navigate};
 use state::{
-    AppSettings, Cover, FullscreenControlsAutohide, Playback, PlaybackState, Queue, SideTab, Sonora,
+    AppSettings, Cover, FullscreenControlsAutohide, Playback, PlaybackState, Queue, SYSTEM_FONT,
+    SideTab, Sonora,
 };
 use ui::{
-    ActiveTheme as _, Artwork, Badge, Button, Flight, Label, Motion, Motioned as _, Popup, Room,
-    Scrollbar, Scrubber, ScrubberState, Springs, Sprung, TabBar, Text, Veiled as _, Zoom, clock,
-    snapped,
+    ActiveTheme as _, Artwork, Badge, Button, Flight, Label, Popup, Room, Scrollbar, Scrubber,
+    ScrubberState, Springs, Sprung, TabBar, Text, Veiled as _, Zoom, clock, snapped,
 };
 
 use crate::chrome::{
     Aside, BarParts, COVER_GAP, Footing, PerchMoved, PlayerBar, SessionsButton, TitleBarOptions,
-    Volume, jam, members,
+    Volume, cover_colours, jam, members,
 };
 use crate::shared::artist_links::ArtistLinks as _;
 use crate::shared::menus::{CardMenu, ItemMenu};
@@ -41,6 +41,8 @@ use crate::shared::volume::{
 };
 use crate::shared::{self, ambient};
 use crate::shells::Shell;
+use crate::shells::halo::{self, Face, Halo};
+use crate::shells::rail::{self, CoverRail};
 use ui::{VeilEdge, VeilRamp, veil};
 
 /// How many body text heights across the face of whoever queued the playing song stands.
@@ -65,6 +67,19 @@ const META_GAP: f32 = 0.25;
 /// up, in rems, which set how wide the split column is.
 const PAGE_SIDE: f32 = 2.;
 const ROW_GAP: f32 = 2.;
+/// How wide the song's own column stands beside the lyrics, as a share of the window, and the
+/// least and the most it takes. The least is what the playback buttons and the volume need to stand
+/// apart.
+const SONG_SHARE: f32 = 0.27;
+const SONG_LEAST: Pixels = px(276.);
+const SONG_MOST: Pixels = px(560.);
+/// How wide the unfolded queue stands beside the lyrics, in a window with room to spare and in
+/// one without.
+const QUEUE_WIDE: Pixels = px(300.);
+const QUEUE_SNUG: Pixels = px(230.);
+/// The typeface the lyrics on the curve and the song's title are set in, unless the listener chose
+/// a font of their own.
+const LYRICS_FACE: &str = "Bricolage Grotesque";
 const DOCK: f32 = 1.15;
 const DOCK_FULL: f32 = 1.7;
 const SINK: f32 = 24.;
@@ -127,6 +142,10 @@ pub struct FullscreenView {
     cover: Entity<Cover>,
     settings: Entity<AppSettings>,
     aside: Entity<Aside>,
+    /// The queue that stands beside the lyrics from `Room::Wide` up.
+    rail: Entity<Aside>,
+    /// The room the window had when the player last drew.
+    room: Room,
     panel: Option<SideTab>,
     /// How much of the content the pill just switched to is still hidden, springing from 1 to 0
     /// at the pace the cover travels, so a panel fades in while the cover slides aside. A spring
@@ -140,6 +159,11 @@ pub struct FullscreenView {
     over_pill: bool,
     over_transport: bool,
     over_leave: bool,
+    /// Whether the pointer is on the button that fills the screen, which keeps the controls awake.
+    over_window: bool,
+    /// Whether the pointer is on the queue beside the lyrics, which stays in view while the controls
+    /// sleep, so a click on a song has to play it rather than only wake them.
+    over_queue: bool,
     /// Whether the pointer rests on the bar along the bottom below `Room::Wide` or the pill over
     /// it, which keeps the controls awake.
     over_dock: bool,
@@ -163,6 +187,8 @@ pub struct FullscreenView {
     visualizer: VisualizerDrive,
     /// The view the spectrum is drawn through, which the levels moving redraw alone.
     spectrum: Entity<SpectrumView>,
+    /// The cover and the sound around it, which draw alone while the music moves them.
+    halo: Entity<Halo>,
     root_bounds: Rc<Cell<Bounds<Pixels>>>,
     /// How far the cover is scaled as it flies in from the player bar.
     cover_zoom: Rc<Cell<Zoom>>,
@@ -267,7 +293,11 @@ impl FullscreenView {
             this.redraw(cx);
         })
         .detach();
-        let panel = settings.read(cx).fullscreen_tab();
+        // The queue stands beside the lyrics now, so a player left on it opens on both.
+        let panel = match settings.read(cx).fullscreen_tab() {
+            Some(SideTab::Queue) if settings.read(cx).lyrics_enabled() => Some(SideTab::Lyrics),
+            panel => panel,
+        };
         let shown = panel.unwrap_or_else(|| match settings.read(cx).lyrics_enabled() {
             true => SideTab::Lyrics,
             false => SideTab::Queue,
@@ -275,6 +305,9 @@ impl FullscreenView {
         let aside = cx.new(|cx| Aside::new(queue.clone(), playback.clone(), shown, false, cx));
         // The player opens hidden, and its panel with it.
         aside.update(cx, |aside, cx| aside.set_shown(false, cx));
+        let rail =
+            cx.new(|cx| Aside::new(queue.clone(), playback.clone(), SideTab::Queue, false, cx));
+        rail.update(cx, |rail, cx| rail.set_shown(false, cx));
         // The sheet draws alone while a song plays, so the follow button drawn over it here
         // has to hear when it comes or goes.
         cx.subscribe(&aside, |_, _, _: &PerchMoved, cx| cx.notify())
@@ -290,6 +323,8 @@ impl FullscreenView {
             cover,
             settings,
             aside,
+            rail,
+            room: Room::Wide,
             panel,
             switch: None,
             seek: ScrubberState::new("fullscreen-seek"),
@@ -299,6 +334,8 @@ impl FullscreenView {
             over_pill: false,
             over_transport: false,
             over_leave: false,
+            over_window: false,
+            over_queue: false,
             over_dock: false,
             large: None,
             full: None,
@@ -319,6 +356,7 @@ impl FullscreenView {
             focus: cx.focus_handle(),
             visualizer,
             spectrum,
+            halo: cx.new(|_| Halo::new()),
             root_bounds: Rc::new(Cell::new(Bounds::default())),
             cover_zoom: Rc::default(),
             on_show: false,
@@ -371,6 +409,66 @@ impl FullscreenView {
         let shown = self.on_show && (self.panel.is_some() || self.leaving.is_some());
         self.aside
             .update(cx, |aside, cx| aside.set_shown(shown, cx));
+        let listed = self.on_show && self.columns() && self.queue_open(cx);
+        self.rail.update(cx, |rail, cx| rail.set_shown(listed, cx));
+    }
+
+    /// Whether the song, its lyrics and the queue stand side by side.
+    fn columns(&self) -> bool {
+        self.room.fits(Room::Wide) && self.panel == Some(SideTab::Lyrics)
+    }
+
+    /// Whether the queue beside the lyrics is unfolded. Until the listener chose, it is wherever the
+    /// window has room to spare.
+    fn queue_open(&self, cx: &App) -> bool {
+        (self.settings.read(cx).fullscreen_queue()).unwrap_or_else(|| self.room.fits(Room::Vast))
+    }
+
+    /// How wide the queue beside the lyrics stands, unfolded or down to its covers.
+    fn queue_width(&self, cx: &App) -> Pixels {
+        match (self.queue_open(cx), self.room.fits(Room::Vast)) {
+            (true, true) => QUEUE_WIDE,
+            (true, false) => QUEUE_SNUG,
+            (false, _) => rail::COVER,
+        }
+    }
+
+    /// Shows `tab` as Now playing opens on it: the queue unfolded beside the lyrics, or on its own
+    /// while the lyrics are turned off.
+    pub fn reveal(&mut self, tab: SideTab, cx: &mut Context<Self>) {
+        let lyrics = self.settings.read(cx).lyrics_enabled();
+        let panel = match tab {
+            SideTab::Queue if lyrics => {
+                self.settings
+                    .update(cx, |settings, cx| settings.set_fullscreen_queue(true, cx));
+                SideTab::Lyrics
+            }
+            SideTab::Lyrics if !lyrics => return,
+            tab => tab,
+        };
+        self.show(Some(panel), cx);
+    }
+
+    /// Folds or unfolds the queue beside the lyrics, or brings both up unfolded from another view.
+    fn toggle_queue(&mut self, cx: &mut Context<Self>) {
+        let open = !self.columns() || !self.queue_open(cx);
+        self.settings
+            .update(cx, |settings, cx| settings.set_fullscreen_queue(open, cx));
+        if !self.columns() {
+            self.show(Some(SideTab::Lyrics), cx);
+        }
+        self.sync_aside(cx);
+        cx.notify();
+    }
+
+    /// Shows `panel` as the pill or a key picks it. The queue has a place of its own beside the
+    /// lyrics wherever the window has the room for it.
+    fn pick(&mut self, panel: Option<SideTab>, cx: &mut Context<Self>) {
+        let beside = self.room.fits(Room::Wide) && self.settings.read(cx).lyrics_enabled();
+        match panel {
+            Some(SideTab::Queue) if beside => self.toggle_queue(cx),
+            panel => self.show(panel, cx),
+        }
     }
 
     /// Renders the player again for something it shows, but only while it is the shell on show.
@@ -415,7 +513,7 @@ impl FullscreenView {
             true => None,
             false => Some(tab),
         };
-        self.show(panel, cx);
+        self.pick(panel, cx);
     }
 
     fn stir(&mut self, cx: &mut Context<Self>) {
@@ -480,6 +578,22 @@ impl FullscreenView {
         self.poke(cx);
     }
 
+    /// Wakes the controls for a pointer that moves over the title bar, which the player is not told
+    /// of itself.
+    pub(crate) fn wake(&mut self, cx: &mut Context<Self>) {
+        cx.show_cursor();
+        self.poke(cx);
+    }
+
+    /// How far the title bar and the queue have gone to sleep. They follow the pointer even where a
+    /// setting always hides the controls, since nothing else would bring them back.
+    fn asleep(&self, cx: &App) -> f32 {
+        match self.settings.read(cx).fullscreen_controls_autohide() {
+            FullscreenControlsAutohide::AlwaysShown => 0.,
+            _ => self.hidden.position.clamp(0., 1.),
+        }
+    }
+
     fn poke(&mut self, cx: &mut Context<Self>) {
         if self.awake && self.last_moved.elapsed() < WAKE_DEBOUNCE {
             return;
@@ -498,6 +612,8 @@ impl FullscreenView {
             || self.over_pill
             || self.over_transport
             || self.over_leave
+            || self.over_window
+            || self.over_queue
             || self.over_dock
             || self.over_seek.is_some()
             || self.over_volume.is_some()
@@ -520,6 +636,8 @@ impl FullscreenView {
         self.over_pill = false;
         self.over_transport = false;
         self.over_leave = false;
+        self.over_window = false;
+        self.over_queue = false;
         self.over_dock = false;
         self.over_seek = None;
         self.over_volume = None;
@@ -649,6 +767,7 @@ impl FullscreenView {
         layout_side: Pixels,
         raster_side: Pixels,
         presented_side: Pixels,
+        reach: Pixels,
         narrow: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
@@ -664,8 +783,12 @@ impl FullscreenView {
             (true, _) => zoom.radius(tight, round),
             (false, _) => zoom.radius(round, tight),
         };
-        let pad = px(COVER_LAYER_PAD);
-        let inset = (layout_side - raster_side) / 2. - pad;
+        // The layer keeps room for all the sound around the cover, past what the page leaves it.
+        let margin = match reach > Pixels::ZERO {
+            true => (raster_side * halo::SPILL).round(),
+            false => px(COVER_LAYER_PAD),
+        };
+        let inset = (layout_side - raster_side) / 2. - margin;
         let (album, small, local_id, named) = match self.playback.read(cx).shown_track(cx) {
             Some(track) => {
                 let local = track.id.as_ref().is_some_and(music::TrackId::is_local);
@@ -705,8 +828,26 @@ impl FullscreenView {
             true => 1.,
             false => ShellSwap::global(cx).fade,
         };
+        let theme = *cx.theme();
+        let beat = self.playback.read(cx).beat(cx).cloned();
+        let face = Face {
+            small: small.map(SharedString::from),
+            large,
+            full,
+            revision,
+            waiting,
+            side: raster_side,
+            radius,
+            margin,
+            colours: cover_colours(&theme),
+            sounds: reach > Pixels::ZERO
+                && self.on_show
+                && self.playback.read(cx).shown_playing(cx),
+        };
+        let changed = self.halo.update(cx, |halo, _| halo.set(face, beat));
         let cover = div()
             .id("fullscreen-artwork")
+            .my(reach)
             .when(fade < 1., |this| this.opacity(fade))
             .relative()
             .size(layout_side)
@@ -727,43 +868,25 @@ impl FullscreenView {
                     .cursor_pointer()
                     .on_click(move |_, _, cx| open_album(album.as_str(), cx))
             })
-            .child(
-                div()
+            .child({
+                let place = StyleRefinement::default()
                     .absolute()
                     .top(inset)
                     .left(inset)
-                    .size(raster_side + pad * 2.)
-                    .child(
-                        div().absolute().top(pad).left(pad).child(
-                            Artwork::new(small)
-                                .size(raster_side)
-                                .corner_radius(radius)
-                                .soft(waiting),
-                        ),
-                    )
-                    .children(
-                        [("cover-large", large), ("cover-full", full)]
-                            .into_iter()
-                            .filter_map(|(layer, url)| {
-                                let url = url?;
-                                Some(
-                                    div()
-                                        .absolute()
-                                        .top(pad)
-                                        .left(pad)
-                                        .child(
-                                            Artwork::new(Some(url))
-                                                .size(raster_side)
-                                                .corner_radius(radius)
-                                                .overlay(),
-                                        )
-                                        .motion((layer, revision), Motion::Slow, |art, t| {
-                                            art.opacity(t)
-                                        }),
-                                )
-                            }),
-                    ),
-            );
+                    .size(raster_side + margin * 2.);
+                // A moving cover is drawn along with what moves it, as is one that changed this
+                // frame. At rest it draws alone, as often as the music asks.
+                let settled = fade >= 1. && self.on_show && self.switch.is_none();
+                match changed || !settled {
+                    true => div()
+                        .absolute()
+                        .top(inset)
+                        .left(inset)
+                        .child(self.halo.clone())
+                        .into_any_element(),
+                    false => self.halo.clone().cached(place).island().into_any_element(),
+                }
+            });
         // The cover flies in from the player bar as fullscreen opens, and slides and grows to
         // its new place when a panel comes or goes, above everything while it travels.
         // The controls falling asleep move the cover on a spring of their own, so layout only
@@ -782,7 +905,7 @@ impl FullscreenView {
             .heads_to((!self.on_show).then_some(COVER_FLIGHT))
             .reports(self.cover_zoom.clone())
             .follows(self.switch.is_some())
-            .reach((raster_side - layout_side) / 2. + pad)
+            .reach((raster_side - layout_side) / 2. + margin)
             .presents(presented_side, raster_side)
             .above()
     }
@@ -798,8 +921,17 @@ impl FullscreenView {
         cx.notify();
     }
 
-    fn meta(&self, hide: f32, lift: Pixels, cx: &mut Context<Self>) -> impl IntoElement {
+    /// The song's title and artists under its cover, centred, or `beside` how far the cover stands
+    /// in from the edges of the song's own column, where they start and end level with it.
+    fn meta(
+        &self,
+        hide: f32,
+        lift: Pixels,
+        beside: Option<Pixels>,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let theme = *cx.theme();
+        let leading = beside.is_some();
         let frosted = ambient::shown(cx);
         let shown = self.playback.read(cx).shown_track(cx);
         let track = shown.as_ref();
@@ -848,6 +980,7 @@ impl FullscreenView {
             .gap_1()
             .w_full()
             .min_w_0()
+            .px(beside.unwrap_or_default())
             .top(lift)
             .child(
                 canvas(
@@ -870,15 +1003,17 @@ impl FullscreenView {
                     .gap_2()
                     .w_full()
                     .min_w_0()
-                    .child(
-                        div()
-                            .id("fullscreen-title-balance")
-                            .flex()
-                            .flex_1()
-                            .justify_end()
-                            .invisible()
-                            .child(trailing(None)),
-                    )
+                    .when(!leading, |this| {
+                        this.child(
+                            div()
+                                .id("fullscreen-title-balance")
+                                .flex()
+                                .flex_1()
+                                .justify_end()
+                                .invisible()
+                                .child(trailing(None)),
+                        )
+                    })
                     .child(
                         div()
                             .id("fullscreen-title")
@@ -887,6 +1022,7 @@ impl FullscreenView {
                                 false => this.role(Role::Label).aria_value(title.clone()),
                             })
                             .min_w_0()
+                            .when(leading, |this| this.flex_1())
                             .whitespace_nowrap()
                             .text_ellipsis()
                             .text_size(theme.text(Text::Title))
@@ -910,21 +1046,31 @@ impl FullscreenView {
                             .when(shadowed, |this| this.text_shadow(shadow))
                             .child(ui::ClippedText::new("text", title)),
                     )
-                    .child(div().flex().flex_1().child(trailing(track))),
+                    .child(
+                        div()
+                            .flex()
+                            .when(!leading, |this| this.flex_1())
+                            .child(trailing(track)),
+                    ),
             )
             .when_some(track, |this, track| {
                 this.child(
-                    div().flex().w_full().min_w_0().justify_center().child(
-                        ui::InlineLinks::artists(
-                            "fullscreen-artists",
-                            &track.artist_refs,
-                            track.artists.clone(),
-                            shared::quiet(&theme),
-                        )
-                        .text_size(theme.text(Text::Body))
-                        .truncate()
-                        .when(shadowed, |this| this.text_shadow(shadow)),
-                    ),
+                    div()
+                        .flex()
+                        .w_full()
+                        .min_w_0()
+                        .when(!leading, |this| this.justify_center())
+                        .child(
+                            ui::InlineLinks::artists(
+                                "fullscreen-artists",
+                                &track.artist_refs,
+                                track.artists.clone(),
+                                shared::quiet(&theme),
+                            )
+                            .text_size(theme.text(Text::Body))
+                            .truncate()
+                            .when(shadowed, |this| this.text_shadow(shadow)),
+                        ),
                 )
             })
             .children(self.adder(cx))
@@ -1348,7 +1494,10 @@ impl FullscreenView {
             cx.notify();
         });
         let tab = move |id: &'static str, icon: &'static str, hint: &'static str, panel| {
-            let showing = self.panel == panel;
+            let showing = match panel {
+                Some(SideTab::Queue) if self.columns() => self.queue_open(cx),
+                panel => self.panel == panel,
+            };
 
             Button::new(id)
                 .ghost()
@@ -1362,7 +1511,7 @@ impl FullscreenView {
                     true => theme.foreground,
                     false => theme.muted_foreground,
                 })
-                .on_click(cx.listener(move |this, _, _, cx| this.show(panel, cx)))
+                .on_click(cx.listener(move |this, _, _, cx| this.pick(panel, cx)))
         };
 
         div()
@@ -1401,6 +1550,85 @@ impl FullscreenView {
                         .flatten(),
                     ),
             )
+    }
+
+    /// The queue beside the lyrics, whole or folded down to the covers of what plays next, under
+    /// the button that folds it. It fades out as the player falls `asleep`.
+    fn queue(
+        &self,
+        asleep: f32,
+        switching: f32,
+        foot: Pixels,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let theme = *cx.theme();
+        let open = self.queue_open(cx);
+        let header = snapped(theme.metrics.header, window);
+        let (icon, hint) = match open {
+            true => ("icons/panel-right-close.svg", "fullscreen-queue-fold"),
+            false => ("icons/panel-right-open.svg", "fullscreen-queue-open"),
+        };
+        let fold = Button::new("fullscreen-queue-fold")
+            .ghost()
+            .when(ambient::shown(cx), Button::frosted)
+            .small()
+            .icon(icon)
+            .tooltip(hint)
+            .tint(theme.muted_foreground)
+            .on_click(cx.listener(|this, _, _, cx| this.toggle_queue(cx)));
+        let shown = div()
+            .id("fullscreen-queue-side")
+            .on_hover(cx.listener(|this, hovering: &bool, _, cx| {
+                this.over_queue = *hovering;
+                cx.notify();
+            }))
+            .relative()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .h_full()
+            .min_h_0()
+            .on_click(|_, _, cx| cx.stop_propagation());
+        let shown = match open {
+            true => {
+                let perch = self.rail.update(cx, |rail, cx| rail.perch(window, cx));
+                shown
+                    .w(self.queue_width(cx))
+                    .child(self.rail.clone())
+                    .children(perch)
+                    .child(
+                        div()
+                            .absolute()
+                            .top_0()
+                            .right_0()
+                            .h(header)
+                            .flex()
+                            .items_center()
+                            .child(fold),
+                    )
+            }
+            false => {
+                let height = window.viewport_size().height
+                    - theme.metrics.title_bar
+                    - header
+                    - foot
+                    - window.rem_size() * COLUMN_GAP;
+                shown
+                    .items_center()
+                    .w(self.queue_width(cx))
+                    .child(
+                        div()
+                            .h(header)
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .child(fold),
+                    )
+                    .child(CoverRail::new(self.playback.clone(), height))
+            }
+        };
+        dozing(shown, asleep).entering(switching).into_any_element()
     }
 
     fn sound(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -1514,10 +1742,39 @@ impl FullscreenView {
                         .relative()
                         .top(px(SINK) * hide)
                         .opacity(1. - hide)
-                        .child(self.pill(cx)),
+                        .flex()
+                        .items_center()
+                        .gap(px(CORNER_GAP))
+                        .child(self.pill(cx))
+                        .child(self.window_button(window, cx)),
                 )
             })
             .child(self.corner_leave(hide, idle, window, cx))
+    }
+
+    /// The button that has the window fill the screen, or gives it back its frame. A pointer resting
+    /// on it keeps the controls awake, as one on the leave button does.
+    fn window_button(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (icon, hint) = match window.is_fullscreen() {
+            true => ("icons/shrink.svg", "fullscreen-window-leave"),
+            false => ("icons/expand.svg", "fullscreen-window"),
+        };
+        div()
+            .id("fullscreen-window-hover")
+            .flex_none()
+            .on_hover(cx.listener(|this, hovering: &bool, _, cx| {
+                this.over_window = *hovering;
+                cx.notify();
+            }))
+            .child(
+                Button::new("fullscreen-window")
+                    .ghost()
+                    .when(ambient::shown(cx), Button::frosted)
+                    .small()
+                    .icon(icon)
+                    .tooltip_above(hint)
+                    .on_click(|_, window, _| window.toggle_fullscreen()),
+            )
     }
 
     /// The corner's leave button inside the room the corner keeps for it. A pill that sinks
@@ -1651,6 +1908,7 @@ impl Shell for FullscreenView {
             sheet: false,
             content: None,
             transparent: ambient::shown(cx),
+            asleep: self.asleep(cx),
         }
     }
 
@@ -1693,6 +1951,10 @@ impl Render for FullscreenView {
         let room = Room::of(viewport.width);
         let narrow = !room.fits(Room::Wide);
         let split = !narrow && self.panel.is_some();
+        self.room = room;
+        let columns = self.columns();
+        self.aside
+            .update(cx, |aside, cx| aside.set_curved(columns, cx));
         self.watch(window, cx);
         // The zone along the bottom is gone from `Room::Wide` up and never says the pointer left.
         if !narrow {
@@ -1748,8 +2010,11 @@ impl Render for FullscreenView {
         };
         // The controls fill the split column, so beside no panel they stop at the column's width
         // too and a panel coming or going never stretches them while they fly.
-        let column = (viewport.width - rem * (PAGE_SIDE * 2. + ROW_GAP)) / 2.;
-        let deck = px(SEEK_MAX).min(column).max(Pixels::ZERO);
+        let song = (viewport.width * SONG_SHARE).clamp(SONG_LEAST, SONG_MOST);
+        let column = match columns {
+            true => song,
+            false => (viewport.width - rem * (PAGE_SIDE * 2. + ROW_GAP)) / 2.,
+        };
         // The page ends as much nearer the window's bottom edge as the corner sits lower, so
         // the transport along the bottom stays level with the corner. Below `Room::Wide` it ends
         // where the bar along the bottom starts, and over the pill floating on it while the
@@ -1768,27 +2033,43 @@ impl Render for FullscreenView {
             (false, true) => theme.metrics.player_bar * DOCK,
             (false, false) => theme.metrics.player_bar * DOCK_FULL,
         };
+        // The sound around the cover keeps room of its own on every side of it.
+        let sounding = !narrow
+            && self.settings.read(cx).visualizer_style().shown()
+            && self.playback.read(cx).beat(cx).is_some()
+            && shared::effects()
+            && !cx.reduce_motion();
+        let share = match sounding {
+            true => halo::REACH,
+            false => 0.,
+        };
+        let around = 1. + share * 2.;
         let fit = |tall: f32, wide: f32, reserve: Pixels, ceiling: Pixels| {
-            (viewport.height * tall)
+            let room = (viewport.height * tall)
                 .min(viewport.height - reserve)
                 .min(viewport.width * wide)
-                .min(ceiling)
-                .max(px(COVER_MIN))
+                .min(ceiling);
+            (room / around).max(px(COVER_MIN))
         };
-        let near = fit(tall, wide, stack + dock, ceiling);
+        // Beside the lyrics the cover fills the song's own column and keeps its size while the
+        // controls sleep, since the title under it starts at its edge.
+        let near = match columns {
+            true => fit(tall_rest, 1., stack + dock, song),
+            false => fit(tall, wide, stack + dock, ceiling),
+        };
         // The resting cover is the raster, scaled down while the controls are up, so the layer
         // the compositor scales is that much wider than the cover on screen and reaches well
         // past it on every side. A layer is clipped to the window before it is scaled, so one
         // that overhangs the top edge loses a strip off the cover itself, which is the whole
         // reason the resting size can never reach further up than the room above the cover.
-        let slack = (viewport.height - stack - dock - near).max(Pixels::ZERO);
+        let slack = (viewport.height - stack - dock - near * around).max(Pixels::ZERO);
         let above = theme.metrics.title_bar + slack / 2. - px(COVER_LAYER_PAD);
         // Below `Room::Wide` the bar keeps its footprint while the controls sleep, so the cover
         // has nothing to grow into.
-        let far = match narrow {
+        let far = match narrow || columns {
             true => near,
             false => fit(tall_rest, wide_rest, stack, ceiling_rest)
-                .min(near + above * 2.)
+                .min(near + above * 2. / around)
                 .max(near),
         };
         let presented_side = near + (far - near) * hide;
@@ -1796,6 +2077,16 @@ impl Render for FullscreenView {
         // near/far swap makes the centred column relayout. Keep its awake footprint forever and
         // animate only the fixed large raster surface in the compositor.
         let side = snapped(near, window);
+        let reach = snapped(near * share, window);
+        // Beside the lyrics the song's column is as wide as its cover and the sound around it, and
+        // the seek bar as wide as the cover. The controls set the least of either.
+        let (column, deck) = match columns {
+            true => (
+                (side + reach * 2.).max(SONG_LEAST),
+                px(SEEK_MAX).min(side.max(SONG_LEAST)),
+            ),
+            false => (column, px(SEEK_MAX).min(column).max(Pixels::ZERO)),
+        };
         let raster_side = snapped(far, window);
         let staged = self.panel.is_none() || split;
         // The column settles by half of what the dock gives up and the meta by half of what the
@@ -1805,7 +2096,7 @@ impl Render for FullscreenView {
             true => settle(self.dock_natural.get() / 2.),
             false => Pixels::ZERO,
         };
-        let lift = settle((far - side) / 2.);
+        let lift = settle((far - side) * around / 2.);
 
         let style = self.settings.read(cx).visualizer_style();
         let visualizer_on = self
@@ -1954,6 +2245,8 @@ impl Render for FullscreenView {
         };
         self.aside
             .update(cx, |aside, cx| aside.set_bar_clearance(clearance, cx));
+        self.rail
+            .update(cx, |rail, cx| rail.set_bar_clearance(clearance, cx));
         let lyrics = self.panel == Some(SideTab::Lyrics);
         let perch = match self.panel.is_some() {
             true => self.aside.update(cx, |aside, cx| aside.perch(window, cx)),
@@ -2059,6 +2352,7 @@ impl Render for FullscreenView {
             })
             .children(behind)
             .child({
+                let beside = columns.then(|| (column - side) / 2.);
                 let column = staged.then(|| {
                     div()
                         .flex()
@@ -2067,19 +2361,29 @@ impl Render for FullscreenView {
                         .justify_center()
                         .gap_5()
                         .min_w_0()
-                        .when_else(split, |this| this.flex_1().h_full(), |this| this.w_full())
+                        .when_else(
+                            split,
+                            |this| {
+                                match columns {
+                                    true => this.flex_none().w(column),
+                                    false => this.flex_1(),
+                                }
+                                .h_full()
+                            },
+                            |this| this.w_full(),
+                        )
                         .top(shift)
                         // A split column carries the pill in its dock, and its cover
                         // holds still while the panel beside it enters.
                         .when(!split, |this| this.entering(switching))
-                        .child(self.artwork(side, raster_side, presented_side, narrow, cx))
+                        .child(self.artwork(side, raster_side, presented_side, reach, narrow, cx))
                         // The title and artist travel with the cover when a panel
                         // comes or goes. Below `Room::Wide` the bar along the bottom carries
                         // them, and an empty line under the cover only marks where the
                         // visualizer stops.
                         .map(|this| match narrow {
                             false => this.child(lifted(
-                                Flight::new("fullscreen-meta", self.meta(hide, lift, cx))
+                                Flight::new("fullscreen-meta", self.meta(hide, lift, beside, cx))
                                     .unscaled()
                                     .follows(self.switch.is_some()),
                                 // The column's own layer would clip the line while it
@@ -2112,10 +2416,19 @@ impl Render for FullscreenView {
                         })
                         .into_any_element()
                 });
+                // The queue sleeps with the controls, which leaves the song and its lyrics alone.
+                let asleep = self.asleep(cx);
+                // The lyrics move over to the middle of the room a sleeping queue leaves. They keep
+                // their width, so no line breaks anew each time the pointer wakes the queue.
+                let spread = match columns {
+                    true => snapped((self.queue_width(cx) + rem * ROW_GAP) / 2., window) * asleep,
+                    false => Pixels::ZERO,
+                };
                 let panel = self.panel.is_some().then(|| {
                     div()
                         .id("fullscreen-panel")
                         .relative()
+                        .left(spread)
                         .flex()
                         .flex_col()
                         .flex_1()
@@ -2138,6 +2451,10 @@ impl Render for FullscreenView {
                             div()
                                 .size_full()
                                 .min_h_0()
+                                .when(
+                                    columns && self.settings.read(cx).font() == SYSTEM_FONT,
+                                    |this| this.font_family(LYRICS_FACE),
+                                )
                                 .child(match switching > 0. {
                                     true => self.aside.clone().into_any_element(),
                                     // The lyrics sheet redraws on its own while a
@@ -2153,6 +2470,7 @@ impl Render for FullscreenView {
                         )
                         .into_any_element()
                 });
+                let queue = columns.then(|| self.queue(asleep, switching, foot, window, cx));
                 let row = div()
                     .relative()
                     .flex()
@@ -2165,9 +2483,10 @@ impl Render for FullscreenView {
                 // Children paint in order, so the reversed row lists the panel first and still
                 // stands the column on the left.
                 match over {
-                    false => row.children(column).children(panel),
+                    false => row.children(column).children(panel).children(queue),
                     true => row
                         .flex_row_reverse()
+                        .children(queue)
                         .children(panel)
                         .children(between)
                         .children(column),

@@ -251,6 +251,7 @@ impl Scrobbling {
             PlaybackEvent::StartedPlayback => this.begin(cx),
             PlaybackEvent::EndedPlayback => this.end(cx),
             PlaybackEvent::Paused | PlaybackEvent::Seeked => this.moved(cx),
+            PlaybackEvent::Picked => {}
         })
         .detach();
         // the next account's client may already be in place, so the play cannot be handed over

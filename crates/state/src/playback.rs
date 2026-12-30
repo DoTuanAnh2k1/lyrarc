@@ -72,8 +72,8 @@ enum Intent {
 use crate::on_air::OnAir;
 use crate::queue::{Queue, QueuePlacement};
 use crate::{
-    AppSettings, Devices, Elsewhere, Equalizer, Io, Network, Outcome, QueueKind, QueuePosition,
-    Session, SessionEvent, SessionState, Shelf, Sonora, Target, Toast, Toasts,
+    AppSettings, Beat, Devices, Elsewhere, Equalizer, Io, Network, Outcome, QueueKind,
+    QueuePosition, Session, SessionEvent, SessionState, Shelf, Sonora, Target, Toast, Toasts,
 };
 const POSITION_INTERVAL: Duration = Duration::from_millis(500);
 /// Position reports that can still arrive from before a seek: one already in the channel and
@@ -203,9 +203,11 @@ impl Unreachable {
     }
 }
 
-/// What other entities hear from `Playback`: history records a start, the sheet closes on an
+/// What other entities hear from `Playback`: a pick opens Now playing, history records a start, the sheet closes on an
 /// end, and scrobbling tells the provider about every pause and seek.
 pub enum PlaybackEvent {
+    /// The listener picked something to play. The queue moving on by itself never says so.
+    Picked,
     StartedPlayback,
     EndedPlayback,
     Paused,
@@ -350,6 +352,8 @@ pub struct Playback {
     /// Shared with every engine like the meter, so the equalizer screen can hear the music ahead
     /// of the equalizer.
     analyzer: Analyzer,
+    /// The beat of what plays, where it can be listened to.
+    beat: Option<Beat>,
     /// What the engines reported about the sound of the last few tracks they opened, newest
     /// last, for the signal path.
     signals: VecDeque<(TrackId, TrackSignal)>,
@@ -558,6 +562,7 @@ impl Playback {
             equalizer,
             meter,
             analyzer: Analyzer::default(),
+            beat: Beat::new(),
             signals: VecDeque::new(),
             refill: None,
             task: None,
@@ -673,6 +678,14 @@ impl Playback {
             matches!(self.state(), PlaybackState::Playing),
             cx,
         )
+    }
+
+    /// Whether the shown track plays, on this computer or on the device that is steered.
+    pub fn shown_playing(&self, cx: &App) -> bool {
+        match self.steered(cx) {
+            Some(steered) => steered.state.playing,
+            None => self.state == PlaybackState::Playing,
+        }
     }
 
     /// The track the player shows: the other device's while one is steered, else this app's own.
@@ -928,6 +941,14 @@ impl Playback {
         let spectrum = self.active_engine()?.spectrum()?;
         spectrum.set_absolute(self.settings.read(cx).visualizer_absolute());
         Some(spectrum)
+    }
+
+    /// The beat of the music this computer plays, whichever program plays it. `None` where it cannot
+    /// be listened to, and while another device has playback.
+    pub fn beat(&self, cx: &App) -> Option<&Beat> {
+        self.beat
+            .as_ref()
+            .filter(|_| self.steered(cx).is_none_or(|steered| steered.ours))
     }
 
     /// For the signal path, `None` while no engine is up for the track loaded now. Otherwise
@@ -1877,6 +1898,7 @@ impl Playback {
     ) -> bool {
         self.starts += 1;
         if self.hand_over(&tracks, index, origin.as_ref(), cx) {
+            cx.emit(PlaybackEvent::Picked);
             return false;
         }
         let selected = tracks.get(index);
@@ -1908,6 +1930,7 @@ impl Playback {
             return false;
         };
         self.load_from(&track, at, Start::Pick, cx);
+        cx.emit(PlaybackEvent::Picked);
         true
     }
 

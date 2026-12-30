@@ -89,6 +89,8 @@ pub(super) struct BreakItem {
     pub(super) glow: bool,
     pub(super) touch: Touch,
     pub(super) translation: Pixels,
+    /// How far in the dots stand to follow the curve.
+    pub(super) indent: Pixels,
 }
 
 /// A synced line of the sheet.
@@ -114,6 +116,8 @@ pub(super) struct CreditItem {
     pub(super) submitter: Option<(SharedString, SharedString)>,
     pub(super) by: Option<SharedString>,
     pub(super) translation: Pixels,
+    /// How far in the credit stands to follow the curve.
+    pub(super) indent: Pixels,
 }
 
 impl BodyPlan {

@@ -1276,7 +1276,12 @@ pub(super) fn elapsed(at: Instant, span: Duration, window: &mut Window) -> f32 {
 
 /// How far along a transition of `Motion::Base` that started `at` is, eased.
 pub(super) fn ramp(at: Instant, window: &mut Window) -> f32 {
-    ease_out_expo(elapsed(at, Motion::Base.span(), window))
+    ramp_over(at, Motion::Base.span(), window)
+}
+
+/// How far along a transition `span` long that started `at` is, eased.
+pub(super) fn ramp_over(at: Instant, span: Duration, window: &mut Window) -> f32 {
+    ease_out_expo(elapsed(at, span, window))
 }
 
 /// Rounds a font size, or the part of one a verse has grown by, to the nearest `SIZE_STEP`, so
@@ -1370,6 +1375,13 @@ impl Wrapped {
             rtl,
             ..Self::default()
         }
+    }
+
+    /// How wide the longest row stands.
+    pub(super) fn widest(&self) -> Pixels {
+        (self.rows.iter())
+            .map(|row| self.widths[row.clone()].iter().copied().sum::<Pixels>())
+            .fold(px(0.), Pixels::max)
     }
 }
 
@@ -1481,7 +1493,7 @@ fn wrap_rows(plan: Wrapped, parts: &[(String, usize)], line: Shaped<'_>, width: 
             None => true,
         })
         .collect::<Vec<_>>();
-    let rows = wrap_fragment_widths(&widths, &breaks, width);
+    let rows = balanced_rows(&widths, &breaks, width);
     let text = rows
         .iter()
         .map(|row| {
@@ -1701,6 +1713,34 @@ fn parts(left: char, right: char) -> bool {
     ) && !matches!(left, '「' | '『' | '（' | '【' | '〈' | '《' | '〔')
 }
 
+/// How closely `balanced_rows` settles on the narrowest width, in halvings of the whole one.
+const BALANCING: usize = 8;
+
+/// Breaks fragments into as few rows as `width` allows, each about as long as the next, so no word
+/// is left on a row of its own under a full one.
+fn balanced_rows(widths: &[Pixels], breaks: &[bool], width: Pixels) -> Vec<Range<usize>> {
+    let mut rows = wrap_fragment_widths(widths, breaks, width);
+    if rows.len() < 2 {
+        return rows;
+    }
+    let longest = |rows: &[Range<usize>]| {
+        (rows.iter())
+            .map(|row| widths[row.clone()].iter().copied().sum::<Pixels>())
+            .fold(px(0.), Pixels::max)
+    };
+    let (mut least, mut most) = (px(0.), width);
+    for _ in 0..BALANCING {
+        let tried = (least + most) / 2.;
+        let narrower = wrap_fragment_widths(widths, breaks, tried);
+        // a word wider than the row it is given sticks out of it, so the count alone is not enough
+        match narrower.len() == rows.len() && longest(&narrower) <= longest(&rows) {
+            true => (rows, most) = (narrower, tried),
+            false => least = tried,
+        }
+    }
+    rows
+}
+
 fn wrap_fragment_widths(widths: &[Pixels], breaks: &[bool], width: Pixels) -> Vec<Range<usize>> {
     let mut rows = Vec::new();
     let mut start = 0;
@@ -1730,8 +1770,9 @@ pub(super) fn anchored_lyrics_offset(
     item: Pixels,
     height: Pixels,
     reach: Pixels,
+    pin: f32,
 ) -> Pixels {
-    let delta = view - item + height * PIN;
+    let delta = view - item + height * pin;
     delta.clamp(-reach, px(0.))
 }
 
@@ -1857,6 +1898,8 @@ pub(super) struct LaidRows<'a> {
     scroll: &'a ScrollHandle,
     stale: bool,
     slots: &'a [RowSlot],
+    /// How far down the view the sung line is pinned, as a share of its height.
+    pin: f32,
 }
 
 /// Where a row of the sheet stood among the scroller's children: the child it was drawn in, how
@@ -1874,7 +1917,13 @@ impl<'a> LaidRows<'a> {
             scroll,
             stale,
             slots,
+            pin: PIN,
         }
+    }
+
+    /// The same rows in a sheet that pins its sung line at `pin` rather than at `PIN`.
+    pub(super) fn pinned(self, pin: f32) -> Self {
+        Self { pin, ..self }
     }
 
     /// Where layout put `row` last frame, or `None` before this sheet's rows have been laid out.
@@ -1900,11 +1949,11 @@ impl<'a> LaidRows<'a> {
             return None;
         }
         let top = item.origin.y - view.origin.y + self.scroll.offset().y + shift;
-        let travel = top - height * PIN;
+        let travel = top - height * self.pin;
         let reach = height
             * match travel >= px(0.) {
-                true => 1. - PIN,
-                false => PIN,
+                true => 1. - self.pin,
+                false => self.pin,
             };
         Some(Place {
             top,
@@ -2130,9 +2179,10 @@ mod tests {
     use music::{LyricsLine, LyricsWord};
     use ui::{Motion, Springs};
 
+    use super::super::sheet::PIN;
     use super::{
-        Mark, Wrapped, group_graphemes, joins_across_clusters, lyrics_parts, risen_row,
-        spoken_units, word_pieces, wrap_rows,
+        Mark, Wrapped, balanced_rows, group_graphemes, joins_across_clusters, lyrics_parts,
+        risen_row, spoken_units, word_pieces, wrap_rows,
     };
     use super::{
         active_lyrics_row, anchored_lyrics_offset, background_line_singing, glyph_start,
@@ -2167,6 +2217,15 @@ mod tests {
     }
 
     #[test]
+    fn balances_rows_without_adding_one() {
+        let widths = [px(30.); 7];
+        let rows = balanced_rows(&widths, &[true; 7], px(185.));
+        assert_eq!(rows, vec![0..4, 4..7]);
+        assert_eq!(balanced_rows(&widths, &[true; 7], px(210.)), vec![0..7]);
+        assert_eq!(balanced_rows(&widths, &[true; 7], px(10.)).len(), 7);
+    }
+
+    #[test]
     fn a_long_instrumental_pause_gets_its_own_lyrics_row() {
         let lines = [line(2, 5, "first"), line(12, 15, "second")];
 
@@ -2188,14 +2247,14 @@ mod tests {
 
     #[test]
     fn lyrics_follow_uses_unscrolled_item_bounds() {
-        let offset = anchored_lyrics_offset(px(0.), px(200.), px(100.), px(500.));
+        let offset = anchored_lyrics_offset(px(0.), px(200.), px(100.), px(500.), PIN);
 
         assert_eq!(offset, px(-170.));
     }
 
     #[test]
     fn lyrics_follow_preserves_a_subpixel_target() {
-        let offset = anchored_lyrics_offset(px(0.25), px(200.125), px(100.5), px(500.));
+        let offset = anchored_lyrics_offset(px(0.25), px(200.125), px(100.5), px(500.), PIN);
 
         assert!((offset.as_f32() - -169.725).abs() < 0.001);
     }

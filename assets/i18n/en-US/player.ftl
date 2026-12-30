@@ -87,6 +87,10 @@ devices-session-people = { $count ->
     }
 fullscreen-artwork = Artwork
 fullscreen-panels = Now playing views
+fullscreen-queue-open = Show queue
+fullscreen-queue-fold = Fold queue away
+fullscreen-window = Full screen
+fullscreen-window-leave = Leave full screen
 
 # play button
 play-pause = Pause

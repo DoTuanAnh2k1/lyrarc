@@ -77,6 +77,10 @@ devices-session-people = { $count ->
     }
 fullscreen-artwork = Ảnh bìa
 fullscreen-panels = Chế độ xem Đang phát
+fullscreen-queue-open = Mở danh sách chờ
+fullscreen-queue-fold = Thu gọn danh sách chờ
+fullscreen-window = Toàn màn hình
+fullscreen-window-leave = Thoát toàn màn hình
 
 # play button
 play-pause = Tạm dừng

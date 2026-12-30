@@ -15,6 +15,7 @@ use ui::{ActiveTheme as _, Label, snapped};
 
 use crate::chrome::Chrome;
 
+mod arc;
 mod body;
 mod interlude;
 mod placed;
@@ -27,6 +28,7 @@ mod words;
 use queue::QueuePanel;
 use sheet::LyricsSheet;
 
+pub(crate) use arc::cover_colours;
 pub(crate) use sheet::{PerchMoved, VerseLook};
 pub(crate) use verse::{verse, verse_gap, verse_sizes};
 
@@ -54,6 +56,8 @@ struct PanelFrame {
     /// Whether the controls of an untitled panel keep clear of the window controls at the
     /// fullscreen player's top right.
     corner: bool,
+    /// Whether the lyrics ride the curve of Now playing, lit a line at a time.
+    curved: bool,
     /// Whether the panel is drawn anywhere. A hidden one leaves what it shows alone, and draws
     /// once as it shows again to catch up with it.
     visible: bool,
@@ -131,6 +135,11 @@ impl Aside {
         self.reframe(cx, |frame, _| frame.set_bar_clearance(clearance));
     }
 
+    /// Says whether the lyrics ride the curve Now playing sets them on beside its cover.
+    pub(crate) fn set_curved(&mut self, curved: bool, cx: &mut Context<Self>) {
+        self.reframe(cx, |frame, _| frame.set_curved(curved));
+    }
+
     /// Whether a track menu is open over the panel, which keeps the fullscreen chrome awake.
     pub(crate) fn menu_open(&self, cx: &App) -> bool {
         self.queue.read(cx).menu_open()
@@ -201,6 +210,7 @@ impl PanelFrame {
             titled,
             bar_clearance: Pixels::ZERO,
             corner: !titled,
+            curved: false,
             visible,
             remeasure: Rc::default(),
         }
@@ -233,6 +243,13 @@ impl PanelFrame {
         }
         self.bar_clearance = clearance;
         true
+    }
+
+    /// Sets the lyrics on the curve or straight, and answers whether that moved them.
+    fn set_curved(&mut self, curved: bool) -> bool {
+        let moved = self.curved != curved;
+        self.curved = curved;
+        moved
     }
 
     /// Keeps the untitled header's controls clear of the corner or not, and answers whether that

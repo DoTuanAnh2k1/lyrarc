@@ -1,4 +1,6 @@
 pub(crate) mod fullscreen;
+mod halo;
+mod rail;
 pub(crate) mod workspace;
 
 use gpui::{AnyView, App, KeyContext, Window};

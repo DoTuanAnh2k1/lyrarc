@@ -9,6 +9,7 @@ use gpui::prelude::*;
 use gpui::{AnyElement, App, Entity, Hsla, Pixels, StyleRefinement, WeakEntity, Window};
 use lyrics::romanize::Reading;
 
+use super::arc::Lit;
 use super::sheet::{LyricsSheet, Sung, Touch};
 
 /// Everything one synced line of a sheet draws, worked out by the sheet each frame. Two equal
@@ -47,6 +48,10 @@ pub(super) struct RowLook {
     pub(super) wrap_width: Pixels,
     pub(super) verse_pad: Pixels,
     pub(super) reading: Reading,
+    /// The colours a line on the curve is lit in while it is sung, comes in or leaves.
+    pub(super) lit: Option<Lit>,
+    /// How far the row stands in from either edge to follow the curve.
+    pub(super) inset: (Pixels, Pixels),
 }
 
 /// A settled line of a sheet drawn as a view of its own, which the sheet embeds cached while the
@@ -108,6 +113,8 @@ impl PartialEq for RowLook {
             && self.wrap_width == other.wrap_width
             && self.verse_pad == other.verse_pad
             && self.reading == other.reading
+            && self.lit == other.lit
+            && self.inset == other.inset
     }
 }
 

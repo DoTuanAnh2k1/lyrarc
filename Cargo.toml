@@ -118,6 +118,7 @@ libc = "0.2"
 log = "0.4"
 moka = { version = "0.12", features = ["future", "sync"] }
 mpris-server = "0.10"
+pulseaudio = "0.3.2"
 notify = "9.0"
 open = "5.4"
 block2 = "0.6"

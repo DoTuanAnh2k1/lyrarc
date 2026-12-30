@@ -26,6 +26,7 @@ use ui::{
 use crate::chrome::{Chrome, PlayerBar};
 use crate::shared::{effects, quiet};
 
+use super::arc::{self, Arc, Lit, lit_lane};
 use super::body::{BodyPlan, BreakItem, CreditItem, Item, ScrollerLook, SheetBody, VerseItem};
 use super::interlude::{Interlude, Stand};
 use super::placed::Placed;
@@ -36,7 +37,7 @@ use super::verse::{
     fixed_lyrics_lane, font_key, has_right_to_left, hugs_end, instrumental_gap_before,
     karaoke_lane, karaoke_tint, lag_spring, lanes_room, letter_rise, line_has_passed,
     lyric_row_count, lyrics_frame_scale, lyrics_parts, lyrics_wrap_rows, own_sung_end, pace_limit,
-    plain_lyrics, primary_karaoke_visible, progress_between, ramp, reads_right_to_left,
+    plain_lyrics, primary_karaoke_visible, progress_between, ramp, ramp_over, reads_right_to_left,
     secondary_lyrics_lane, stepped, stepped_size, sung_line, under_lyrics_lane, verse_gap,
     verse_sizes, wordless,
 };
@@ -476,6 +477,22 @@ impl LyricsSheet {
         cx.notify();
     }
 
+    /// How far down the sheet the sung line is pinned, as a share of its height.
+    fn pin(&self) -> f32 {
+        match self.panel.curved {
+            true => arc::PIN,
+            false => PIN,
+        }
+    }
+
+    /// The size the sung line is set at over `verse` sized ones.
+    fn sung_size(&self, verse: Pixels) -> Pixels {
+        match self.panel.curved {
+            true => arc::sung_size(verse),
+            false => active_verse_size(verse),
+        }
+    }
+
     pub(super) fn scrollbar_active(&self, cx: &App) -> bool {
         self.verse_bar.read(cx).hovered()
     }
@@ -811,7 +828,9 @@ impl LyricsSheet {
         let following = (self.verse_of != lyrics.song()).then(|| lyrics.song());
         let take = lyrics.revision();
         let settings = self.settings.read(cx);
-        let karaoke_effects = settings.karaoke_lyrics() && effects();
+        let curved = self.panel.curved;
+        // on the curve a line lights as a whole
+        let karaoke_effects = settings.karaoke_lyrics() && effects() && !curved;
         let scale = match self.panel.titled {
             true => settings.panel_lyrics_scale(),
             false => {
@@ -823,7 +842,8 @@ impl LyricsSheet {
             Some(lines) => self.song_pace(lines, reading, cx),
             None => (f32::INFINITY, f32::INFINITY),
         };
-        let line_height = active_verse_size(verse) * ui::LEADING;
+        let sung_size = self.sung_size(verse);
+        let line_height = sung_size * ui::LEADING;
         let phrase_gap = verse_gap(verse);
         let sung = Sung {
             karaoke: karaoke_effects,
@@ -839,7 +859,7 @@ impl LyricsSheet {
             pace,
             under_pace,
             fit: 1.,
-            size: active_verse_size(verse),
+            size: sung_size,
             verse,
             mirrored,
         };
@@ -930,7 +950,7 @@ impl LyricsSheet {
 
         let verse_pad = verse * VERSE_SIDE_PADDING;
         let sheet_padding = theme.metrics.pad * 0.75;
-        let wrap_size = active_verse_size(verse);
+        let wrap_size = sung_size;
         let bar = self.verse_bar.read(cx);
         let (scroll, nudges, presentation) =
             (bar.scroll().clone(), bar.nudges(), bar.presentation().y);
@@ -944,7 +964,17 @@ impl LyricsSheet {
         };
         let row_width = scroll.bounds().size.width - sheet_padding * 2.;
         // Both voices and wrapped phrases share the same inset from either panel edge.
-        let wrap_width = (row_width - verse_pad * 2.).max(Pixels::ZERO);
+        // The curve moves lines sideways, so the words leave its whole bend free.
+        let curve = curved.then(|| {
+            let bounds = scroll.bounds().size;
+            Arc::of(bounds.width, bounds.height, line_height)
+        });
+        let bend = curve.map_or(Pixels::ZERO, |curve| curve.bend());
+        let words_room = (row_width - verse_pad * 2. - bend).max(Pixels::ZERO);
+        let wrap_width = match curved {
+            true => arc::measure(words_room, wrap_size),
+            false => words_room,
+        };
         let wrap_font = window.text_style().font();
         let rewrapped = self
             .wrapped_at
@@ -964,6 +994,28 @@ impl LyricsSheet {
             window.request_animation_frame();
         }
 
+        for (index, line) in lines.iter().flat_map(|lines| lines.iter()).enumerate() {
+            if let std::collections::hash_map::Entry::Vacant(slot) = self.lyrics_wraps.entry(index)
+            {
+                let main = reading.line(line).main;
+                let parts = lyrics_parts(main.text, main.words);
+                if let Some(wrapped) = lyrics_wrap_rows(&parts, wrap_size, wrap_width, window) {
+                    slot.insert(wrapped);
+                }
+            }
+        }
+        // The sung line stands in the middle of the panel.
+        let lead = match curved {
+            true => arc::lead(
+                self.lyrics_wraps.values().map(Wrapped::widest),
+                words_room,
+                bend,
+            ),
+            false => Pixels::ZERO,
+        };
+        // The lanes under a line start where it does, so they end within the panel too.
+        let lane_width = wrap_width.min(words_room - lead);
+
         let layout = SheetLayout {
             viewport: window.viewport_size(),
             width: scroll.bounds().size.width,
@@ -978,11 +1030,17 @@ impl LyricsSheet {
         let measured = laid && self.sheet_layout == Some(layout);
         self.unlaid &= !laid;
         let slots = std::mem::take(&mut self.row_slots);
-        let laid_rows = LaidRows::new(&scroll, self.unlaid, &slots);
+        let laid_rows = LaidRows::new(&scroll, self.unlaid, &slots).pinned(self.pin());
         self.sheet_layout = Some(layout);
         std::mem::swap(&mut self.settled, &mut self.was_settled);
         self.settled.clear();
 
+        // How long a line takes to come into the lead and to leave it.
+        let turn = match curved {
+            true => Motion::Slow.span(),
+            false => Motion::Base.span(),
+        };
+        let lit = curved.then(|| Lit::of(&theme));
         let mut drifting = false;
         // The rows of a synced sheet, which its body builds.
         let mut items: Vec<Item> = Vec::new();
@@ -1013,7 +1071,7 @@ impl LyricsSheet {
                     }
                     self.previous_active_line = active_line;
                 }
-                if self.departing_line.is_some() && self.departed.elapsed() >= Motion::Base.span() {
+                if self.departing_line.is_some() && self.departed.elapsed() >= turn {
                     self.departing_line = None;
                 }
                 let instrumental_line = active_instrumental(lines, position);
@@ -1048,7 +1106,11 @@ impl LyricsSheet {
                     (None, _) => None,
                 };
                 let hazing = effects() && self.settings.read(cx).blur_lyrics() && self.pinned;
-                let blur = verse * BLUR;
+                let blur = verse
+                    * match curved {
+                        true => arc::BLUR,
+                        false => BLUR,
+                    };
                 let sharpen = ease_in_out(elapsed(self.since, ui::dim_span(), window));
                 // with motion turned down a press is simply on or off
                 let sink = match animations {
@@ -1059,7 +1121,7 @@ impl LyricsSheet {
                 // while the sung line is pinned within the part above it
                 let full = scroll.bounds().size.height;
                 let view = self.shown(scroll.bounds(), window, cx);
-                if hazing && laid_rows.row(0).is_none() {
+                if (hazing || curved) && laid_rows.row(0).is_none() {
                     self.panel.remeasure.wanted.set(true);
                 }
                 let resolve = match animations && !self.rewritten.is_empty() {
@@ -1069,6 +1131,16 @@ impl LyricsSheet {
                 if resolve >= 1. {
                     self.rewritten.clear();
                 }
+
+                // Where the curve puts a row drawn `shift` away from its place.
+                let indent = |row: usize, shift: Pixels| {
+                    curve.map_or(Pixels::ZERO, |curve| {
+                        match laid_rows.place(row, view, shift) {
+                            Some(place) => curve.indent(place.top + place.height / 2.),
+                            None => curve.bend(),
+                        }
+                    })
+                };
 
                 for (index, line) in lines.iter().enumerate() {
                     let gap = instrumental_gap_before(lines, index);
@@ -1166,6 +1238,7 @@ impl LyricsSheet {
                                     interlude,
                                     touch: notes_touch,
                                     translation: notes_translation,
+                                    indent: lead + indent(notes_row, notes_translation),
                                 }));
                             }
                         }
@@ -1183,16 +1256,6 @@ impl LyricsSheet {
                         && primary_karaoke_visible(line, active, position);
                     let main = reading.line(line).main;
                     let primary_karaoke = karaoke && main.words.is_some();
-                    if let std::collections::hash_map::Entry::Vacant(slot) =
-                        self.lyrics_wraps.entry(index)
-                    {
-                        let parts = lyrics_parts(main.text, main.words);
-                        if let Some(wrapped) =
-                            lyrics_wrap_rows(&parts, wrap_size, wrap_width, window)
-                        {
-                            slot.insert(wrapped);
-                        }
-                    }
                     // A settled row far off screen is only a spacer of the height it had last frame,
                     // which is the height it would have now.
                     let settled =
@@ -1222,22 +1285,25 @@ impl LyricsSheet {
                     let tint = shade(Some(index) == active_line);
 
                     let dimming = (animations && departing).then_some(self.departure);
-                    let growing =
-                        animations && active && self.arrived.elapsed() < Motion::Base.span();
+                    let growing = animations && active && self.arrived.elapsed() < turn;
                     let shrinking = dimming.is_some();
-                    let active_size = active_verse_size(verse);
+                    let active_size = sung_size;
                     // A verse growing into the lead or shrinking out of it is drawn as text at
                     // each size in between rather than scaled as a layer, which would soften it
                     // and then snap sharp once the layer is gone. Both ways land on the exact
                     // size the verse rests at.
                     let size = match (growing, shrinking && !active) {
                         (true, _) => {
-                            verse + stepped_size((active_size - verse) * ramp(self.arrived, window))
+                            verse
+                                + stepped_size(
+                                    (active_size - verse) * ramp_over(self.arrived, turn, window),
+                                )
                         }
                         (_, true) => {
                             verse
                                 + stepped_size(
-                                    (active_size - verse) * (1. - ramp(self.departed, window)),
+                                    (active_size - verse)
+                                        * (1. - ramp_over(self.departed, turn, window)),
                                 )
                         }
                         _ if active => active_size,
@@ -1249,8 +1315,19 @@ impl LyricsSheet {
                         progress_between(end, end + Motion::Control.span(), position)
                     });
                     let leaving = match shrinking {
-                        true => 1. - ramp(self.departed, window),
+                        true => 1. - ramp_over(self.departed, turn, window),
                         false => 0.,
+                    };
+                    let lit = lit.and_then(|lit| match (growing, shrinking && !active) {
+                        (true, _) => Some(lit.lit(ramp_over(self.arrived, turn, window))),
+                        (_, true) => Some(lit.lit(leaving)),
+                        _ if active => Some(lit),
+                        _ => None,
+                    });
+                    let indent = indent(row, translation);
+                    let inset = match hugs_end(line.voice, mirrored) {
+                        true => (Pixels::ZERO, lead + bend - indent),
+                        false => (lead + indent, Pixels::ZERO),
                     };
                     let settle = match active {
                         true => 1.,
@@ -1262,8 +1339,8 @@ impl LyricsSheet {
                         false => px(0.),
                     };
                     let paint = match (growing, shrinking) {
-                        (true, _) => mix(shade(false), tint, ramp(self.arrived, window)),
-                        (_, true) => mix(shade(true), tint, ramp(self.departed, window)),
+                        (true, _) => mix(shade(false), tint, ramp_over(self.arrived, turn, window)),
+                        (_, true) => mix(shade(true), tint, ramp_over(self.departed, turn, window)),
                         _ => tint,
                     };
                     let sung = Sung {
@@ -1327,9 +1404,11 @@ impl LyricsSheet {
                         verse,
                         lane_size,
                         line_height,
-                        wrap_width,
+                        wrap_width: lane_width,
                         verse_pad,
                         reading,
+                        lit,
+                        inset,
                     };
                     // A settled row that stood still last frame replays what it drew then, at
                     // the height it was laid out at.
@@ -1387,7 +1466,12 @@ impl LyricsSheet {
                     Some(music::Lyrics::Plain { text, romanized }) => {
                         let plain =
                             plain_lyrics(text, romanized.as_ref(), wrap_width, &sung, window);
-                        Placed::alone(plain.px(verse_pad).into_any_element(), window)
+                        // plain lyrics ride no curve, so the whole block stands in the middle
+                        let aside = match curved {
+                            true => (words_room + bend - wrap_width) / 2.,
+                            false => Pixels::ZERO,
+                        };
+                        Placed::alone(plain.px(verse_pad + aside).into_any_element(), window)
                     }
                     _ => Placed::alone(wordless("lyrics-missing", "icons/mic-off.svg"), window),
                 }
@@ -1434,12 +1518,20 @@ impl LyricsSheet {
                 true => presentation + drift.unwrap_or_default(),
                 false => px(0.),
             };
+            let indent = curve
+                .filter(|_| lines.is_some())
+                .and_then(|curve| {
+                    let place = laid_rows.place(credit, scroll.bounds(), translation)?;
+                    Some(lead + curve.indent(place.top + place.height / 2.))
+                })
+                .unwrap_or_default();
             let item = CreditItem {
                 from,
                 link,
                 submitter,
                 by,
                 translation,
+                indent,
             };
             match lines.is_some() {
                 true => items.push(Item::Credit(item)),
@@ -1615,6 +1707,7 @@ impl LyricsSheet {
             .aria_label(t!("lyrics-instrumental-break"))
             .aria_selected(notes.interlude.cut.is_none())
             .when(notes.mirrored, |this| this.justify_end())
+            .pl(notes.indent)
             .child(glyphs)
             .when(notes.touch.depth > 0., |this| {
                 this.layer_scale(1. - (1. - PRESSED) * notes.touch.depth)
@@ -1661,7 +1754,12 @@ impl LyricsSheet {
                 submitter.map(|(name, url)| credit_link("lyrics-credit-submitter", name, url)),
             )
             .children(by.map(|by| Label::new(by).spoken("lyrics-credit-writers")));
-        adrift(note, credit.translation, false, window)
+        adrift(
+            div().w_full().pl(credit.indent).child(note),
+            credit.translation,
+            false,
+            window,
+        )
     }
 
     /// The scroller of a sheet around `children`, set up as `look` says.
@@ -1758,6 +1856,8 @@ impl LyricsSheet {
             wrap_width,
             verse_pad,
             reading,
+            lit,
+            inset,
             ..
         } = *look;
         let lines = match self.lyrics.read(cx).current().map(|hit| &hit.lyrics) {
@@ -1768,6 +1868,11 @@ impl LyricsSheet {
         let stacked = reading.line(line);
         let theme = sung.theme;
         let position = position.unwrap_or_default();
+        // what a lit line comes in from and fades back to
+        let resting = quiet(&theme).opacity(match line_has_ended {
+            true => PAST,
+            false => AHEAD,
+        });
         let wrapped = self.lyrics_wraps.get(&index);
         let primary = match (primary_karaoke, stacked.main.words, wrapped) {
             (true, Some(words), Some(plan)) => karaoke_lane(
@@ -1784,6 +1889,9 @@ impl LyricsSheet {
                 }),
             )
             .into_any_element(),
+            (_, _, Some(plan)) if let Some(lit) = lit => {
+                lit_lane(&plan.text, line.voice, sung.mirrored, lit, resting).into_any_element()
+            }
             (_, _, Some(plan)) => {
                 fixed_lyrics_lane(&plan.text, line.voice, &sung).into_any_element()
             }
@@ -1903,6 +2011,8 @@ impl LyricsSheet {
             .when(hugs_end(line.voice, sung.mirrored), |this| {
                 this.justify_end()
             })
+            .pl(inset.0)
+            .pr(inset.1)
             .text_size(verse)
             .line_height(line_height)
             .text_color(tint)
@@ -1946,8 +2056,8 @@ impl LyricsSheet {
             .map_or(px(0.), |item| item.size.height);
 
         (
-            snapped((view * PIN).max(px(REST)), window),
-            snapped((view * (1. - PIN) - tail).max(px(REST)), window),
+            snapped((view * self.pin()).max(px(REST)), window),
+            snapped((view * (1. - self.pin()) - tail).max(px(REST)), window),
         )
     }
 
@@ -2094,6 +2204,7 @@ impl LyricsSheet {
             item.origin.y - above,
             view.size.height,
             (scroll.max_offset().y - closing).max(px(0.)),
+            self.pin(),
         );
         if !self.aiming {
             // The verse was put before its rows had their final sizes, so the place it belongs

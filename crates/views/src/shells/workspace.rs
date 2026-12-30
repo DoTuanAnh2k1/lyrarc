@@ -250,12 +250,14 @@ impl Shell for Workspace {
         TitleBarOptions {
             navigation: true,
             sidebar_open: self.sidebar.read(cx).is_open(),
-            sidebar_right: Some(self.sidebar_right.read(cx).is_open()),
+            // Nothing is left to open from here, so the button only closes what a tool opened.
+            sidebar_right: self.sidebar_right.read(cx).is_open().then_some(true),
             // The page lies on the chrome as a sheet with its own edge.
             border: false,
             sheet: true,
             content,
             transparent: false,
+            asleep: 0.,
         }
     }
 

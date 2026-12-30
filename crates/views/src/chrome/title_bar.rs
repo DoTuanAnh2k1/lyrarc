@@ -78,6 +78,9 @@ pub(crate) struct TitleBarOptions {
     pub content: Option<AnyView>,
     /// Lets the fullscreen ambient background show through behind the controls.
     pub transparent: bool,
+    /// How far the bar has faded out over a player at rest, from 0 in view to 1. It keeps its
+    /// place, and the pointer moving over it wakes the player.
+    pub asleep: f32,
 }
 
 impl Default for TitleBarOptions {
@@ -90,12 +93,15 @@ impl Default for TitleBarOptions {
             sheet: false,
             content: None,
             transparent: false,
+            asleep: 0.,
         }
     }
 }
 
 pub(crate) enum TitleBarEvent {
     ToggleSidebarRight,
+    /// The pointer moved over a bar that sleeps.
+    Stirred,
 }
 
 pub(crate) struct TitleBar {
@@ -618,6 +624,9 @@ impl Render for TitleBar {
                 }),
             )
             .on_mouse_down_out(cx.listener(|this, _: &MouseDownEvent, _, _| this.grabbed = false))
+            .when(self.options.asleep > 0., |this| {
+                this.opacity(1. - self.options.asleep)
+            })
             .on_mouse_move(cx.listener(|this, _: &MouseMoveEvent, window, _| {
                 if this.grabbed {
                     this.grabbed = false;
@@ -712,6 +721,13 @@ impl Render for TitleBar {
                 )
             })
             .children(menu)
+            // Laid over the buttons, which keep the pointer to themselves, without taking their
+            // clicks.
+            .when(self.options.asleep > 0., |this| {
+                this.child(div().absolute().inset_0().on_mouse_move(
+                    cx.listener(|_, _: &MouseMoveEvent, _, cx| cx.emit(TitleBarEvent::Stirred)),
+                ))
+            })
     }
 }
 

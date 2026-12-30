@@ -1181,6 +1181,10 @@ struct StateValues {
     sidebar_right_open: bool,
     sidebar_right_tab: SideTab,
     fullscreen_tab: Option<SideTab>,
+    /// Whether the queue beside Now playing's lyrics is unfolded, or `None` until the listener
+    /// folds or unfolds it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    fullscreen_queue: Option<bool>,
     /// How the queue shuffles, kept as two switches since an older build reads the first one as
     /// a plain on or off.
     shuffle: bool,
@@ -1232,6 +1236,7 @@ impl Default for StateValues {
             sidebar_right_open: false,
             sidebar_right_tab: SideTab::Queue,
             fullscreen_tab: Some(SideTab::Lyrics),
+            fullscreen_queue: None,
             shuffle: false,
             smart_shuffle: false,
             repeat: Repeat::Off,
@@ -2934,6 +2939,21 @@ impl AppSettings {
         }
         self.state.sidebar_right_tab = tab;
         self.schedule_state_save(cx);
+    }
+
+    /// Whether the listener left the queue beside Now playing's lyrics unfolded, or `None` when they
+    /// never chose, which leaves it to the room the window has.
+    pub fn fullscreen_queue(&self) -> Option<bool> {
+        self.state.fullscreen_queue
+    }
+
+    pub fn set_fullscreen_queue(&mut self, open: bool, cx: &mut Context<Self>) {
+        if self.state.fullscreen_queue == Some(open) {
+            return;
+        }
+        self.state.fullscreen_queue = Some(open);
+        self.schedule_state_save(cx);
+        cx.notify();
     }
 
     pub fn set_fullscreen_tab(&mut self, tab: Option<SideTab>, cx: &mut Context<Self>) {
