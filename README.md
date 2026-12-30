@@ -2,10 +2,13 @@
 
 <img src="./.github/readme-icon.svg" alt="" width="60" height="60">
 
-<h1>Sonora, with a Now playing of its own</h1>
+<h1>Lyrarc</h1>
 
-An unofficial fork of [Sonora](https://github.com/sonorahq/sonora), the native music client written in Rust.
-Lyrics rise along a curve in the cover's colors, and the cover jumps to the beat.
+A native music client where lyrics rise along a curve and the cover jumps to the beat.
+
+[Download](https://github.com/DoTuanAnh2k1/lyrarc/releases/latest) · [Changelog](CHANGELOG.md)
+
+An unofficial fork of [Sonora](https://github.com/sonorahq/sonora), written in Rust.
 
 <img width="820" alt="A cover jolting to the beat with waves running out around it, beside lyrics that rise along a curve" src="./.github/screenshots/beat.gif" />
 
@@ -13,12 +16,12 @@ Lyrics rise along a curve in the cover's colors, and the cover jumps to the beat
 
 ## What is different
 
-This fork starts from Sonora 0.55.2. Playback, sign-in, lyrics and search are Sonora's own work; what changed is the
+Lyrarc starts from Sonora 0.55.2. Playback, sign-in, lyrics and search are Sonora's own work; what changed is the
 screen you look at while a song plays, and how you reach it from the desktop.
 
 - **Now playing opens by itself.** Pick a song and the cover, the lyrics and the queue stand side by side.
 - **Lyrics follow a curve.** Whole lines light up at once, in colors taken from the cover.
-- **The cover moves to the music** (Linux only). It jolts on each kick and sends waves out around it. Sonora listens
+- **The cover moves to the music** (Linux only). It jolts on each kick and sends waves out around it. Lyrarc listens
   only to its own playback, never to the microphone, and keeps nothing.
 - **Leave the pointer still** and everything but the song and its lyrics fades away, window buttons included.
 - **The queue folds** down to a strip of covers.
@@ -51,51 +54,67 @@ screen you look at while a song plays, and how you reach it from the desktop.
 | `Q` | Fold or unfold the queue |
 
 > [!IMPORTANT]
-> **Sonora is not a piracy tool.**
+> **Lyrarc is not a piracy tool.**
 >
-> Sonora is not a platform for obtaining or sharing copyrighted material. We will not implement any functions that can be used to export decrypted streams, DRM licenses, content keys, or to convert protected streams into media files.
+> Lyrarc is not a platform for obtaining or sharing copyrighted material. We will not implement any functions that can be used to export decrypted streams, DRM licenses, content keys, or to convert protected streams into media files.
 >
-> Sonora is not designed to circumvent subscriptions or other restrictions put in place by music streaming platforms. If the service demands that you have a valid subscription in order to play back their tracks, so will Sonora.
+> Lyrarc is not designed to circumvent subscriptions or other restrictions put in place by music streaming platforms. If the service demands that you have a valid subscription in order to play back their tracks, so will Lyrarc.
 >
 > Features aimed at ripping, downloading, distributing, or gaining access to protected streaming content are out of scope for the project.
 
 ## Installation
 
-There are no ready-made downloads of this fork, so build it from source. It is used and tested on Ubuntu with GNOME
-on Wayland; macOS and Windows are untested. For the original app, with packages for every system, go to
-[sonorahq/sonora](https://github.com/sonorahq/sonora#installation).
+Lyrarc is made for Linux and used on Ubuntu with GNOME. The downloads are for 64-bit PCs with glibc 2.39 or newer, such
+as Ubuntu 24.04, Debian 13 and Fedora 40, and need a graphics driver with Vulkan. macOS and Windows are untested; for
+those, get [Sonora](https://github.com/sonorahq/sonora#installation).
 
-You need [rustup](https://rustup.rs), a C++ compiler, `cmake`, `pkg-config`, a Vulkan driver and the development
-packages for ALSA, D-Bus, fontconfig, libxkbcommon, libxcb, libX11 and SQLite.
+### Ubuntu and Debian
+
+Download the `.deb` from the [latest release](https://github.com/DoTuanAnh2k1/lyrarc/releases/latest) and install it:
 
 ```sh
-git clone https://github.com/DoTuanAnh2k1/sonora.git
-cd sonora
-cargo build --release --locked --package sonora
-
-install -Dm755 target/release/sonora ~/.local/bin/sonora
-install -Dm644 assets/linux/sonora.desktop ~/.local/share/applications/sonora.desktop
-install -Dm644 assets/linux/sonora.svg ~/.local/share/icons/hicolor/scalable/apps/sonora.svg
+sudo apt install ./lyrarc_*_amd64.deb
 ```
 
-`~/.local/bin` has to be on your `PATH`. This build does not update itself: pull and build again for a newer one.
+### Other distributions
+
+Download the `.tar.gz`, unpack it and run the script inside. It installs into `~/.local` and needs no root:
+
+```sh
+tar xf lyrarc-*-linux-x86_64.tar.gz
+cd lyrarc-*-linux-x86_64
+./install.sh               # ./install.sh --uninstall takes it away again
+```
+
+Lyrarc does not update itself. Install a newer download over the old one.
 
 ### Buttons in the top bar
 
-The buttons are a small GNOME Shell extension for GNOME 46 to 50:
+Both downloads carry a small extension for GNOME 46 to 50. Log out and back in once, then turn it on:
 
 ```sh
-mkdir -p ~/.local/share/gnome-shell/extensions
-cp -r packaging/gnome/sonora-controls@sonora ~/.local/share/gnome-shell/extensions/
+gnome-extensions enable lyrarc-controls@lyrarc
 ```
 
-Log out and back in, then turn it on:
+Without it, the tray icon opens a short text menu.
+
+### Beside Sonora
+
+Lyrarc keeps your settings, sign-ins and downloads in the same folders as Sonora, so you stay signed in when you switch.
+The two take turns: while one is running, starting the other only brings up the running one. In a few places where the
+name comes from Sonora's own services, such as Discord or the Spotify device list, you still read Sonora.
+
+### From source
+
+You need [rustup](https://rustup.rs), a C++ compiler, `cmake`, `pkg-config` and the development packages for ALSA,
+D-Bus, fontconfig, libxkbcommon, libxcb, libX11 and SQLite. The packages are made on Debian or Ubuntu:
 
 ```sh
-gnome-extensions enable sonora-controls@sonora
+git clone https://github.com/DoTuanAnh2k1/lyrarc.git
+cd lyrarc
+cargo build --release --locked --package sonora
+scripts/package-linux.sh target/release/sonora dist
 ```
-
-Without it, the tray icon still opens a short text menu.
 
 ## Translations
 
@@ -131,20 +150,21 @@ Without it, the tray icon still opens a short text menu.
 
 Almost everything here is the work of the [Sonora contributors](https://github.com/sonorahq/sonora/graphs/contributors).
 If you like the app, support [the original project](https://github.com/sonorahq/sonora). Please report problems with
-this fork here and not to them.
+Lyrarc [here](https://github.com/DoTuanAnh2k1/lyrarc/issues) and not to them.
 
 Sonora itself is built with the help of [Zed](https://github.com/zed-industries/zed) and its `gpui`, and
-[yt-dlp](https://github.com/yt-dlp/yt-dlp), among others. What it sends over the network, and to whom, is described in
-its [privacy policy](docs/PRIVACY.md).
+[yt-dlp](https://github.com/yt-dlp/yt-dlp), among others. What the app sends over the network, and to whom, is described in
+the [privacy policy](docs/PRIVACY.md).
 
 ## License
 
-Copyright (C) 2026 Sonora Contributors. Modified in December 2026 for this fork.
+Copyright (C) 2026 Sonora Contributors. Lyrarc is a modified version, first
+published in December 2026.
 
-Sonora is free software, released under the [GNU General Public License version
+Both are free software, released under the [GNU General Public License version
 3 or later](COPYING).
 
-Sonora is an unofficial client.
+Lyrarc is an unofficial client, and not affiliated with Sonora or any music service.
 
 The binary also embeds the [Inter](https://github.com/rsms/inter) and
 [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) typefaces (SIL

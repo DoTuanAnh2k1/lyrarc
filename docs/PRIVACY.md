@@ -1,5 +1,11 @@
 # Privacy Policy
 
+Lyrarc is a fork of Sonora, and this is Sonora's policy. It holds for Lyrarc as well, with these differences:
+
+- The installation count is turned off. Nothing is reported on the first launch.
+- Update checks ask for the releases of `DoTuanAnh2k1/lyrarc`.
+- On Linux, Now playing reads the sound of its own playback from the system's audio server to move the cover to the beat. It never opens the microphone, and the sound is neither stored nor sent anywhere.
+
 Sonora does not require a Sonora account. It does not collect or store users' music libraries, listening history, streaming credentials or personal profiles on any server of its own.
 
 Sonora does reach the network on its own in a few cases: the installation count, update checks and lyrics lookups. Everything else on this page happens only after the user does something that needs it, such as signing in to a service, turning a feature on, opening a shared link or opening the About page. This page lists every place Sonora sends data and what it sends.
