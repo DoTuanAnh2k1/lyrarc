@@ -57,6 +57,9 @@ enum Command {
     Forward(Duration),
     Back(Duration),
     Volume(f64),
+    /// Only MPRIS carries it.
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    Quit,
     /// MPRIS and the Windows transport controls carry shuffle and repeat, macOS has neither.
     #[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "windows"))]
     Shuffle(bool),
@@ -184,6 +187,19 @@ impl Remote {
     }
 
     fn act(&mut self, command: Command, cx: &mut Context<Self>) {
+        #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+        if let Command::Quit = command {
+            return cx.quit();
+        }
+        // The widget already shows what it asked for, so the next report says what came of it.
+        match command {
+            Command::Volume(_) => self.volume = None,
+            #[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "windows"))]
+            Command::Shuffle(_) => self.shuffle = None,
+            #[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "windows"))]
+            Command::Repeat(_) => self.repeat = None,
+            _ => {}
+        }
         self.playback
             .clone()
             .update(cx, |playback, cx| match command {
@@ -200,6 +216,9 @@ impl Remote {
                     shift(playback, playback.position().saturating_sub(step), cx)
                 }
                 Command::Volume(level) => playback.set_volume(level as f32, cx),
+                // handled above, since it is the app's and not the player's
+                #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+                Command::Quit => {}
                 #[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "windows"))]
                 Command::Repeat(repeat) => playback.set_repeat(repeat, cx),
                 #[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "windows"))]

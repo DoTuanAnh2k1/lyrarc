@@ -1,9 +1,11 @@
 use std::ffi::c_void;
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::rc::Rc;
 use std::time::Duration;
 
 use anyhow::Result;
-use futures::future;
+use futures::FutureExt as _;
+use futures::future::{self, LocalBoxFuture};
 use gpui::{App, Task};
 use mpris_server::{LoopStatus, Metadata, PlaybackStatus, Player, Time, TrackId};
 use music::{MediaKind, Track};
@@ -23,6 +25,8 @@ enum Update {
     Volume(f64),
     Shuffle(bool),
     Loop(LoopStatus),
+    /// The rest of a change the player already took in, which only has to be announced.
+    Announce(LocalBoxFuture<'static, mpris_server::zbus::Result<()>>),
 }
 
 /// The MPRIS player on the session bus. It lives on the main thread because `mpris_server`
@@ -41,8 +45,9 @@ impl Controls {
         cx: &mut App,
     ) -> Result<Self> {
         let (updates, mut receiver) = mpsc::unbounded_channel();
+        let rest = updates.clone();
         let _server = cx.spawn(async move |_| {
-            let player = match build(commands).await {
+            let player = match build(commands, rest).await {
                 Ok(player) => player,
                 Err(error) => {
                     return log::warn!("remote: cannot register the mpris player: {error}");
@@ -105,7 +110,14 @@ impl Controls {
 
 /// Registers `org.mpris.MediaPlayer2.sonora` and routes every request the player accepts
 /// into `commands`.
-async fn build(commands: mpsc::UnboundedSender<Command>) -> mpris_server::zbus::Result<Player> {
+///
+/// Once a property is set, zbus announces it again with the value the player holds by then. That
+/// would be the old one until the app has acted, and undo the change on the desktop's side, so the
+/// player takes in a value that is set before the call returns. What is left of that goes to `rest`.
+async fn build(
+    commands: mpsc::UnboundedSender<Command>,
+    rest: mpsc::UnboundedSender<Update>,
+) -> mpris_server::zbus::Result<Rc<Player>> {
     let desktop_entry = std::env::var("FLATPAK_ID").unwrap_or_else(|_| DESKTOP_ENTRY.to_owned());
     let player = Player::builder(BUS_NAME)
         .identity(DISPLAY_NAME)
@@ -116,11 +128,29 @@ async fn build(commands: mpsc::UnboundedSender<Command>) -> mpris_server::zbus::
         .can_go_previous(true)
         .can_seek(true)
         .can_control(true)
+        .can_quit(true)
         .build()
         .await?;
+    let player = Rc::new(player);
 
     let send = move |command| {
         commands.send(command).ok();
+    };
+    player.connect_quit({
+        let send = send.clone();
+        move |_| send(Command::Quit)
+    });
+    let own = Rc::downgrade(&player);
+    let settle = move |update| {
+        let Some(player) = own.upgrade() else { return };
+        let mut change = async move { apply(&player, update).await }.boxed_local();
+        match (&mut change).now_or_never() {
+            Some(Ok(())) => {}
+            Some(Err(error)) => log::warn!("remote: cannot publish to mpris: {error}"),
+            None => {
+                rest.send(Update::Announce(change)).ok();
+            }
+        }
     };
     player.connect_play({
         let send = send.clone();
@@ -169,14 +199,21 @@ async fn build(commands: mpsc::UnboundedSender<Command>) -> mpris_server::zbus::
         }
     });
     player.connect_set_volume({
-        let send = send.clone();
-        move |_, level| send(Command::Volume(level))
+        let (send, settle) = (send.clone(), settle.clone());
+        move |_, level| {
+            settle(Update::Volume(level.clamp(0., 1.)));
+            send(Command::Volume(level))
+        }
     });
     player.connect_set_shuffle({
-        let send = send.clone();
-        move |_, on| send(Command::Shuffle(on))
+        let (send, settle) = (send.clone(), settle.clone());
+        move |_, on| {
+            settle(Update::Shuffle(on));
+            send(Command::Shuffle(on))
+        }
     });
     player.connect_set_loop_status(move |_, status| {
+        settle(Update::Loop(status));
         send(Command::Repeat(match status {
             LoopStatus::None => Repeat::Off,
             LoopStatus::Playlist => Repeat::All,
@@ -197,6 +234,7 @@ async fn apply(player: &Player, update: Update) -> mpris_server::zbus::Result<()
         Update::Volume(level) => player.set_volume(level).await,
         Update::Shuffle(on) => player.set_shuffle(on).await,
         Update::Loop(status) => player.set_loop_status(status).await,
+        Update::Announce(rest) => rest.await,
     }
 }
 
