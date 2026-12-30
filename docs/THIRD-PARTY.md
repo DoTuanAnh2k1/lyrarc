@@ -1,8 +1,9 @@
 # Third-party licenses
 
-Sonora is licensed under the GNU General Public License v3.0 or later; the full
+Lyrarc is a modified version of Sonora <https://github.com/sonorahq/sonora>, and
+both are licensed under the GNU General Public License v3.0 or later; the full
 text is in `COPYING`. The complete corresponding source is the tagged commit of
-<https://github.com/sonorahq/sonora> together with the dependency revisions
+<https://github.com/DoTuanAnh2k1/lyrarc> together with the dependency revisions
 pinned in `Cargo.lock`.
 
 The binary embeds:

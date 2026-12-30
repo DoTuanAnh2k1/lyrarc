@@ -158,8 +158,8 @@ the [privacy policy](docs/PRIVACY.md).
 
 ## License
 
-Copyright (C) 2026 Sonora Contributors. Lyrarc is a modified version, first
-published in December 2026.
+Copyright (C) 2026 Sonora Contributors, and DoTuanAnh2k1 for the changes made in
+Lyrarc. Lyrarc is a modified version of Sonora 0.55.2, first published in December 2026.
 
 Both are free software, released under the [GNU General Public License version
 3 or later](COPYING).

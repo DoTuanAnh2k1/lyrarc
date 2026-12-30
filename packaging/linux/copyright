@@ -1,0 +1,17 @@
+Lyrarc is a modified version of Sonora (https://github.com/sonorahq/sonora),
+based on Sonora 0.55.2 and changed since December 2026.
+
+Copyright (C) 2026 Sonora Contributors
+Copyright (C) 2026 DoTuanAnh2k1 (changes made for Lyrarc)
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. It is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE.
+
+The full license is in the file LICENSE beside this one, and the notices of
+everything the program contains are in THIRD-PARTY.md.
+
+Source code of this release: https://github.com/DoTuanAnh2k1/lyrarc

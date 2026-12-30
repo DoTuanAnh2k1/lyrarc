@@ -1,4 +1,7 @@
-# Contributing to Sonora
+# Contributing
+
+This is Lyrarc, a fork of Sonora, and the guide below is Sonora's. Changes that are not about Lyrarc's own screens
+belong in [the original project](https://github.com/sonorahq/sonora).
 
 Before you build a feature, read the [vision](https://sonorahq.org/docs/vision). When
 unsure, please open an issue first.

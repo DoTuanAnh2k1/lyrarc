@@ -33,6 +33,7 @@ EXTENSION=lyrarc-controls@lyrarc
 install -d "$TREE/share/gnome-shell/extensions/$EXTENSION"
 install -m644 "$ROOT/packaging/gnome/$EXTENSION"/* "$TREE/share/gnome-shell/extensions/$EXTENSION/"
 "$ROOT/scripts/install-licenses.sh" "$TREE/share/doc/lyrarc"
+install -m644 "$ROOT/packaging/linux/copyright" "$TREE/share/doc/lyrarc/copyright"
 
 NAME="lyrarc-$VERSION-linux-$ARCH"
 cp -r "$TREE" "$WORK/$NAME"

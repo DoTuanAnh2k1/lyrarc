@@ -141,10 +141,10 @@ Users may choose to share logs manually when reporting bugs or requesting suppor
 
 ## Changes to this policy
 
-Material changes to this privacy policy will be published in the Sonora source repository.
+Material changes to this privacy policy will be published in the Lyrarc source repository.
 
 ## Contact
 
-Privacy-related questions may be submitted through the Sonora GitHub repository:
+Privacy-related questions may be submitted through the Lyrarc GitHub repository:
 
-https://github.com/sonorahq/sonora
+https://github.com/DoTuanAnh2k1/lyrarc/issues
