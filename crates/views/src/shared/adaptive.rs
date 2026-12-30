@@ -4,6 +4,10 @@ use gpui::{App, Context, Entity, Task};
 use state::{AppSettings, Playback, QueuePosition, Reloaded, Sonora};
 use ui::{ActiveTheme as _, CoverPalette, Look, Theme, ThemeKind, ThemeOverrides};
 
+/// The quiet text over the ambient background: the resting lyrics, the artist and the times. The
+/// dark theme's own grey is made for a near black page and sinks into a coloured one.
+const AMBIENT_MUTED: &str = "#c4c4c4";
+
 /// Drives the theme's tint from the playing track's cover, and keeps the next
 /// track's cover sampled ahead of time so a track change recolours on the frame
 /// it happens rather than once a download and a decode have come back.
@@ -252,11 +256,13 @@ pub(crate) fn stage(palette: CoverPalette, cx: &App) -> Theme {
     Theme::for_look(look, &stripped(settings.theme_overrides()))
 }
 
-/// The overrides with every colour taken out, leaving the radius and font size.
+/// The overrides with every colour taken out, leaving the radius and font size, and the quiet
+/// text lifted to read over the ambient background.
 fn stripped(overrides: ThemeOverrides) -> ThemeOverrides {
     ThemeOverrides {
         radius: overrides.radius,
         font_size: overrides.font_size,
+        muted_foreground: Some(AMBIENT_MUTED.into()),
         ..ThemeOverrides::default()
     }
 }

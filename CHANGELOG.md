@@ -7,6 +7,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The ambient background in Now playing shows the cover's colors instead of a near black.
+
 ## [1.0.0] - 2026-12-30
 
 The first release of Lyrarc, forked from Sonora 0.55.2.

@@ -24,10 +24,13 @@ use crate::shared::adaptive;
 
 /// How many colours make up the field.
 const COLORS: usize = 5;
-/// How much of itself the field keeps under the dark overlay that holds lyrics readable over
-/// it. The overlay is folded into the colours rather than painted as a sheet of its own, which
-/// over an opaque field is the same picture and leaves a see-through window's alpha alone.
-const SHADE: f32 = 0.55;
+/// How dark the overlay that holds lyrics readable over the field is, 0 for none and 1 for
+/// black. It is folded into the colours rather than painted as a sheet of its own, which over
+/// an opaque field is the same picture and leaves a see-through window's alpha alone.
+const SHADE: f32 = 0.2;
+/// How much of the cover's darkest shade the stage under the pools keeps, so what shows between
+/// them is the cover's colour too rather than black.
+const STAGE: f32 = 0.5;
 /// Time constant of the exponential ease onto a new palette, in seconds. The
 /// field lands within a few percent of the target after about three of these.
 const WASH: f32 = 0.8;
@@ -354,10 +357,8 @@ impl Render for Ambient {
             Some(_) => None,
         };
 
-        let stage = shaded(Hsla {
-            a: 1.,
-            ..theme.background
-        });
+        let [_, _, _, shadow, _] = colors;
+        let stage = dimmed(shadow, STAGE);
         let waves = ui::Waves::new(layered(colors).map(shaded))
             .stage(stage)
             .time(elapsed);
@@ -455,8 +456,12 @@ fn layered(colors: [Hsla; COLORS]) -> [Hsla; COLORS] {
 /// colour's channels cut by what the sheet lets through, so cutting them here is the same
 /// picture with one layer fewer to spend the window's alpha on.
 fn shaded(color: Hsla) -> Hsla {
+    dimmed(color, 1. - SHADE)
+}
+
+/// `color` with its channels cut to `kept` of what they were.
+fn dimmed(color: Hsla, kept: f32) -> Hsla {
     let rgba = Rgba::from(color);
-    let kept = 1. - SHADE;
 
     Hsla::from(Rgba {
         r: rgba.r * kept,
