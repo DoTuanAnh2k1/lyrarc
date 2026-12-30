@@ -28,13 +28,18 @@ const COVER: u32 = 32;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Event {
     Show,
-    /// Show the window when it is hidden or minimized and hide it when it is visible.
+    /// Show the window when it is hidden or minimized and hide it when it is visible. On Linux a
+    /// click opens the menu instead, so nothing there sends it.
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
     Window,
     Song,
     Toggle,
     Previous,
     Next,
+    /// The menu on Linux leaves this and the next one out to stay short.
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
     Shuffle,
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
     Repeat,
     Quit,
 }

@@ -3,7 +3,7 @@ use std::thread::JoinHandle;
 
 use anyhow::{Context as _, Result};
 use ksni::blocking::{Handle, TrayMethods as _};
-use ksni::menu::{CheckmarkItem, MenuItem, StandardItem};
+use ksni::menu::{MenuItem, StandardItem};
 use ksni::{Category, ToolTip};
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -107,19 +107,13 @@ impl Item {
         }
         .into()
     }
-
-    fn checkmark(&self, label: &str, checked: bool, event: Event) -> MenuItem<Self> {
-        CheckmarkItem {
-            label: label.to_owned(),
-            checked,
-            activate: Box::new(move |this: &mut Self| this.send(event)),
-            ..Default::default()
-        }
-        .into()
-    }
 }
 
 impl ksni::Tray for Item {
+    /// A click opens the menu at once. GNOME otherwise holds every click back to see whether it
+    /// turns into a double one.
+    const MENU_ON_ACTIVATE: bool = true;
+
     fn id(&self) -> String {
         ID.to_owned()
     }
@@ -152,10 +146,6 @@ impl ksni::Tray for Item {
         }
     }
 
-    fn activate(&mut self, _x: i32, _y: i32) {
-        self.send(Event::Window);
-    }
-
     fn secondary_activate(&mut self, _x: i32, _y: i32) {
         self.send(Event::Toggle);
     }
@@ -166,7 +156,7 @@ impl ksni::Tray for Item {
         };
         vec![
             StandardItem {
-                label: shown.caption.clone(),
+                label: plain(&shown.caption),
                 icon_data: cover(shown.artwork.as_deref()).unwrap_or_default(),
                 enabled: shown.song,
                 activate: Box::new(|this: &mut Self| this.send(Event::Song)),
@@ -178,13 +168,15 @@ impl ksni::Tray for Item {
             self.entry(&shown.previous, Event::Previous),
             self.entry(&shown.next, Event::Next),
             MenuItem::Separator,
-            self.checkmark(&shown.shuffle, shown.shuffle_on, Event::Shuffle),
-            self.checkmark(&shown.repeat, shown.repeat_on, Event::Repeat),
-            MenuItem::Separator,
             self.entry(&shown.show, Event::Show),
             self.entry(&shown.quit, Event::Quit),
         ]
     }
+}
+
+/// The label that reads `text` as it is, since a menu takes a lone underscore for a shortcut key.
+fn plain(text: &str) -> String {
+    text.replace('_', "__")
 }
 
 /// Asks the session bus whether a tray is hosted, counting a bus that cannot be asked as none.
