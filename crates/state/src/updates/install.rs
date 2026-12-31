@@ -107,7 +107,7 @@ impl Install {
     pub(super) fn beside(&self) -> Option<PathBuf> {
         match self {
             #[cfg(target_os = "macos")]
-            Self::Bundle(bundle) => Some(bundle.with_file_name(".Sonora.app.update")),
+            Self::Bundle(bundle) => Some(bundle.with_file_name(".Lyrarc.app.update")),
             #[cfg(not(any(target_os = "windows", target_os = "macos")))]
             Self::AppImage(image) => Some(image.with_file_name(".lyrarc-update.AppImage")),
             _ => None,
@@ -320,7 +320,7 @@ fn writable(folder: &Path) -> bool {
     }
 }
 
-/// Copies Sonora.app off the disk image into `staged`, a hidden bundle beside the running one.
+/// Copies Lyrarc.app off the disk image into `staged`, a hidden bundle beside the running one.
 /// Returns the hidden bundle.
 #[cfg(target_os = "macos")]
 fn unpack_bundle(image: &Path, staged: &Path) -> Result<PathBuf> {
@@ -352,7 +352,7 @@ fn unpack_bundle(image: &Path, staged: &Path) -> Result<PathBuf> {
         }
     });
     run(Command::new("/usr/bin/ditto")
-        .arg(mount.path().join("Sonora.app"))
+        .arg(mount.path().join("Lyrarc.app"))
         .arg(*staged))
     .context("cannot copy the new version off the disk image")?;
     let staged = DropGuard::dismiss(staged);
@@ -366,7 +366,7 @@ fn swap_bundle(staged: &Path, bundle: &Path) -> Result<()> {
     if !staged.is_dir() {
         anyhow::bail!("the unpacked update is gone");
     }
-    let retired = bundle.with_file_name(".Sonora.app.old");
+    let retired = bundle.with_file_name(".Lyrarc.app.old");
     remove(&retired)?;
     std::fs::rename(bundle, &retired).context("cannot move the old version aside")?;
     let retired = DropGuard::new(retired, |retired: PathBuf| {

@@ -1,8 +1,8 @@
 name: release
 
+# A tag does not start this in Lyrarc: these jobs name their files Sonora. package.yml builds
+# Lyrarc's own.
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
       sign:

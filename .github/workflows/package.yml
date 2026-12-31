@@ -1,0 +1,114 @@
+name: package
+
+# Builds Lyrarc's downloads for macOS and Windows. It publishes nothing: the files are attached to
+# the run, tried by hand and added to a release from there.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_RELEASE_STRIP: symbols
+
+jobs:
+  macos-build:
+    name: ${{ matrix.target }}
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+    steps:
+      - uses: actions/checkout@v7
+      - name: rust toolchain
+        run: rustup toolchain install && rustup target add ${{ matrix.target }}
+      - name: build
+        run: cargo build --release --locked --package sonora --target ${{ matrix.target }}
+      - name: stage the executable
+        run: mkdir dist && cp target/${{ matrix.target }}/release/sonora dist/sonora-${{ matrix.target }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: darwin-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  macos:
+    name: macos disk image
+    needs: macos-build
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: darwin-*
+          path: darwin
+          merge-multiple: true
+      - name: pack the app
+        run: >-
+          scripts/package-macos.sh darwin/sonora-aarch64-apple-darwin
+          darwin/sonora-x86_64-apple-darwin dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lyrarc-macos
+          path: dist/*
+          if-no-files-found: error
+
+  windows:
+    name: windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: samypr100/setup-dev-drive@562171fe8df7401fdf582d766cd3b6ab80d5b1a0 # v4.1.0
+        with:
+          drive-size: 40GB
+      - name: put the target directory on the Dev Drive
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "$env:DEV_DRIVE/target" | Out-Null
+          New-Item -ItemType Junction -Path target -Target "$env:DEV_DRIVE/target" | Out-Null
+      - name: rust toolchain
+        shell: bash
+        run: rustup toolchain install
+      - name: build
+        shell: bash
+        run: cargo build --release --locked --package sonora
+      - name: pack the folder
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          folder="lyrarc-$version-windows-x86_64"
+          mkdir -p "dist/$folder"
+          cp target/release/sonora.exe "dist/$folder/lyrarc.exe"
+          scripts/install-licenses.sh "dist/$folder/licenses"
+          cp packaging/linux/copyright "dist/$folder/licenses/copyright.txt"
+          cd dist && 7z a -tzip "$folder.zip" "$folder"
+          echo "FOLDER=$folder" >> "$GITHUB_ENV"
+      # The runner has a desktop and a software graphics driver, enough to see the window open.
+      - name: open the app
+        shell: pwsh
+        run: |
+          & "dist/$env:FOLDER/lyrarc.exe" --version
+          $app = Start-Process "dist/$env:FOLDER/lyrarc.exe" -PassThru
+          Start-Sleep -Seconds 25
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $picture = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+          $picture.Save("$PWD/window.png")
+          $app.Refresh()
+          if ($app.HasExited) { throw "lyrarc closed by itself with code $($app.ExitCode)" }
+          "window: '$($app.MainWindowTitle)', memory: $([int]($app.WorkingSet64 / 1MB)) MB"
+          Stop-Process $app
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-window
+          path: window.png
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lyrarc-windows
+          path: dist/*.zip
+          if-no-files-found: error
