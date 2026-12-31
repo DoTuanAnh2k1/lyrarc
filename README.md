@@ -8,24 +8,27 @@ A native music client where lyrics rise along a curve and the cover jumps to the
 
 [Download](https://github.com/DoTuanAnh2k1/lyrarc/releases/latest) · [Changelog](CHANGELOG.md)
 
-An unofficial fork of [Sonora](https://github.com/sonorahq/sonora), written in Rust.
+Free, open source and written in Rust.
 
 <img width="820" alt="A cover jolting to the beat with waves running out around it, beside lyrics that rise along a curve" src="./.github/screenshots/beat.gif" />
 
 </div>
 
-## What is different
+## What it does
 
-Lyrarc starts from Sonora 0.55.2. Playback, sign-in, lyrics and search are Sonora's own work; what changed is the
-screen you look at while a song plays, and how you reach it from the desktop.
+Lyrarc plays your own files, Spotify, Apple Music, YouTube Music, Deezer, Tidal, SoundCloud, Subsonic, Jellyfin and Plex,
+and puts the song you are listening to in the middle of the screen.
 
 - **Now playing opens by itself.** Pick a song and the cover, the lyrics and the queue stand side by side.
-- **Lyrics follow a curve.** Whole lines light up at once, in colors taken from the cover.
+- **Lyrics follow a curve.** Whole lines light up at once, in colors taken from the cover, which also light the room
+  behind them.
 - **The cover moves to the music** (Linux only). It jolts on each kick and sends waves out around it. Lyrarc listens
   only to its own playback, never to the microphone, and keeps nothing.
 - **Leave the pointer still** and everything but the song and its lyrics fades away, window buttons included.
-- **The queue folds** down to a strip of covers.
-- **Buttons in GNOME's top bar** replace the tray's text menu.
+- **Home is one search field.** Find a song, play it, or press its **+** to put it in a playlist.
+- **The sidebar holds your playlists** and nothing else, your own first.
+- **Artists come first.** Song lists name the artist in a column of its own, before the title.
+- **Buttons in GNOME's top bar** change the song without opening the window.
 
 <div align="center">
     <table>
@@ -35,6 +38,14 @@ screen you look at while a song plays, and how you reach it from the desktop.
         </td>
         <td width="50%">
           <img alt="Now playing in red, with the queue folded down to its covers" src="./.github/screenshots/queue-folded.png" />
+        </td>
+      </tr>
+      <tr>
+        <td width="50%">
+          <img alt="Home with a search field, the songs it found and a menu of playlists open beside one of them" src="./.github/screenshots/home.png" />
+        </td>
+        <td width="50%">
+          <img alt="A playlist whose songs name the artist before the title" src="./.github/screenshots/playlist.png" />
         </td>
       </tr>
       <tr>
@@ -53,6 +64,8 @@ screen you look at while a song plays, and how you reach it from the desktop.
 | `L` | Show or hide the lyrics |
 | `Q` | Fold or unfold the queue |
 
+Anywhere else, `/` goes to the search field.
+
 > [!IMPORTANT]
 > **Lyrarc is not a piracy tool.**
 >
@@ -64,9 +77,9 @@ screen you look at while a song plays, and how you reach it from the desktop.
 
 ## Installation
 
-Lyrarc is made for Linux and used on Ubuntu with GNOME. The downloads are for 64-bit PCs with glibc 2.39 or newer, such
-as Ubuntu 24.04, Debian 13 and Fedora 40, and need a graphics driver with Vulkan. macOS and Windows are untested; for
-those, get [Sonora](https://github.com/sonorahq/sonora#installation).
+Lyrarc is made for Linux and used every day on Ubuntu with GNOME. The downloads are for 64-bit PCs with glibc 2.39 or
+newer, such as Ubuntu 24.04, Debian 13 and Fedora 40, and need a graphics driver with Vulkan. Downloads for macOS and
+Windows are being tried out and are not released yet.
 
 ### Ubuntu and Debian
 
@@ -86,7 +99,7 @@ cd lyrarc-*-linux-x86_64
 ./install.sh               # ./install.sh --uninstall takes it away again
 ```
 
-Lyrarc does not update itself. Install a newer download over the old one.
+Lyrarc does not update itself on Linux. Install a newer download over the old one.
 
 ### Buttons in the top bar
 
@@ -98,11 +111,11 @@ gnome-extensions enable lyrarc-controls@lyrarc
 
 Without it, the tray icon opens a short text menu.
 
-### Beside Sonora
+### Where it keeps things
 
-Lyrarc keeps your settings, sign-ins and downloads in the same folders as Sonora, so you stay signed in when you switch.
-The two take turns: while one is running, starting the other only brings up the running one. In a few places where the
-name comes from Sonora's own services, such as Discord or the Spotify device list, you still read Sonora.
+Your settings, sign-ins and downloads are in folders named `sonora`, after the project Lyrarc grew out of. A few names
+outside the app say the same, such as the one in Discord or in Spotify's device list. If you also have Sonora installed,
+the two share those folders and take turns: while one is running, starting the other only brings up the running one.
 
 ### From source
 
@@ -148,11 +161,11 @@ scripts/package-linux.sh target/release/sonora dist
 
 ## Credits
 
-Almost everything here is the work of the [Sonora contributors](https://github.com/sonorahq/sonora/graphs/contributors).
-If you like the app, support [the original project](https://github.com/sonorahq/sonora). Please report problems with
-Lyrarc [here](https://github.com/DoTuanAnh2k1/lyrarc/issues) and not to them.
+Lyrarc grew out of [Sonora](https://github.com/sonorahq/sonora) 0.55.2. Playback, sign-in, lyrics and search are the work
+of the [Sonora contributors](https://github.com/sonorahq/sonora/graphs/contributors), and it would not exist without them.
+Please report problems with Lyrarc [here](https://github.com/DoTuanAnh2k1/lyrarc/issues) and not to them.
 
-Sonora itself is built with the help of [Zed](https://github.com/zed-industries/zed) and its `gpui`, and
+It is built with the help of [Zed](https://github.com/zed-industries/zed) and its `gpui`, and
 [yt-dlp](https://github.com/yt-dlp/yt-dlp), among others. What the app sends over the network, and to whom, is described in
 the [privacy policy](docs/PRIVACY.md).
 
