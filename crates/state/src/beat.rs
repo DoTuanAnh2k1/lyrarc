@@ -7,11 +7,17 @@ mod ear;
 #[cfg(target_os = "linux")]
 mod tap;
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Instant;
+#[cfg(target_os = "linux")]
+use std::{
+    sync::{Mutex, PoisonError},
+    time::Duration,
+};
 
 /// How long after the last look at it the music is still listened to.
+#[cfg(target_os = "linux")]
 const ATTENTION: Duration = Duration::from_secs(1);
 
 /// What the music does, as the thread that listens to it last told. It listens for as long as
@@ -30,6 +36,7 @@ struct Shared {
     /// When somebody last looked, in milliseconds since `born`.
     looked: AtomicU64,
     /// Whether the listening thread runs.
+    #[cfg(target_os = "linux")]
     running: Mutex<bool>,
 }
 
@@ -54,6 +61,7 @@ impl Beat {
                 sounding: AtomicBool::new(false),
                 born: Instant::now(),
                 looked: AtomicU64::new(0),
+                #[cfg(target_os = "linux")]
                 running: Mutex::new(false),
             }))
         })
@@ -74,6 +82,19 @@ impl Beat {
     fn age(&self) -> u64 {
         self.0.born.elapsed().as_millis() as u64
     }
+}
+
+/// The streams of other programs that play now, or none where the sound server cannot be asked.
+/// It waits for the server, so call it off the main thread.
+#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+pub(crate) fn others() -> Vec<u32> {
+    #[cfg(target_os = "linux")]
+    return tap::others().unwrap_or_else(|error| {
+        log::debug!("beat: cannot tell what else plays: {error:#}");
+        Vec::new()
+    });
+    #[cfg(not(target_os = "linux"))]
+    Vec::new()
 }
 
 #[cfg(target_os = "linux")]

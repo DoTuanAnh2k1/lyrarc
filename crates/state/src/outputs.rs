@@ -218,7 +218,7 @@ impl Outputs {
 
     /// Reads the device Sonora plays on again. When its stream reopened on another device without
     /// a pick, playback is told the default moved, or that the chosen device came or went when
-    /// another program plays on it too.
+    /// another program plays on it too. Headphones that gave way to speakers pause the music.
     fn read_device(&mut self, cx: &mut Context<Self>) {
         self.active = output::active_device_info();
         let Some(active) = &self.active else {
@@ -228,9 +228,18 @@ impl Outputs {
             .known
             .as_ref()
             .is_some_and(|known| known.id != active.id);
+        let taken_off = self.known.as_ref().is_some_and(worn) && !worn(active);
         self.known.clone_from(&self.active);
         let picking = self.trying.is_some() || self.handover.is_some();
-        if !moved || picking {
+        if picking {
+            return;
+        }
+        // before the engine follows, so it comes back paused rather than out loud
+        if taken_off {
+            self.playback
+                .update(cx, |playback, cx| playback.take_off(cx));
+        }
+        if !moved {
             return;
         }
         if self.selected.is_none() {
@@ -267,6 +276,12 @@ impl Outputs {
             }
             self.rate_failure = rate;
         }
+    }
+
+    /// Whether Bluetooth sound is one of the outputs here.
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    pub(crate) fn wireless(&self) -> bool {
+        self.devices.iter().any(|device| wireless(&device.id))
     }
 
     /// Whether this system can follow each track's sample rate, which is for the settings page to
@@ -530,5 +545,41 @@ impl Outputs {
             })
             .ok();
         }));
+    }
+}
+
+/// Whether a device is one the listener wears or carries, as far as the sound server tells:
+/// anything over Bluetooth, and a headphone socket.
+fn worn(device: &DeviceInfo) -> bool {
+    let port = device.sink.as_ref().and_then(Sink::port);
+    wireless(&device.id) || port.is_some_and(|port| headphones(&port.id))
+}
+
+/// Whether the sound server's name for an output is one over Bluetooth.
+fn wireless(id: &str) -> bool {
+    id.contains("bluez_output") || id.contains("bluez_sink")
+}
+
+/// Whether the sound server's name for a port is one of headphones, such as
+/// `analog-output-headphones` or `[Out] Headphones`.
+fn headphones(port: &str) -> bool {
+    let port = port.to_ascii_lowercase();
+    port.contains("headphone") || port.contains("headset")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tells_what_is_worn_from_speakers() {
+        assert!(wireless("pulseaudio:bluez_output.C5_B4_17_5F_6A_BB.1"));
+        assert!(!wireless(
+            "pulseaudio:alsa_output.pci-0000_05_00.6.analog-stereo"
+        ));
+        assert!(headphones("analog-output-headphones"));
+        assert!(headphones("[Out] Headphones"));
+        assert!(!headphones("analog-output-lineout"));
+        assert!(!headphones("analog-output-speaker"));
     }
 }

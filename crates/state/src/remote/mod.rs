@@ -11,6 +11,8 @@ use gpui::{App, AppContext as _, Context, Entity, Global, Task};
 use music::{Track, TrackId};
 use tokio::sync::mpsc;
 
+#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+use crate::beat;
 use crate::playback::PlaybackEvent;
 use crate::{Cover, Io, Playback, PlaybackState, Queue, Repeat, Sonora, join};
 
@@ -36,6 +38,10 @@ const KEPT_COVERS: usize = 32;
 /// How long a cover download may take before it is given up and logged, so a stalled request
 /// does not hang until the next track replaces it.
 const COVER_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// How long after a headset paused the music it may start it again.
+#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+const HELD: Duration = Duration::from_secs(5 * 60);
 
 struct Attached {
     /// The window the Windows controls hang off, so a new main or mini window takes them over.
@@ -125,7 +131,30 @@ pub struct Remote {
     shuffle: Option<bool>,
     repeat: Option<Repeat>,
     artwork: Option<Task<()>>,
+    /// Set while the music rests because a `Pause` from the desktop stopped it.
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    held: Option<Held>,
+    /// Asks the sound server what else plays, for the last `Play` or `Pause`.
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    asking: Option<Task<()>>,
     _events: Task<()>,
+}
+
+/// A pause that a headset asked for.
+#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+struct Held {
+    since: Instant,
+    /// The streams of other programs that played then, by the sound server's numbers.
+    others: Vec<u32>,
+}
+
+#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+impl Held {
+    /// Whether the headset may start the music again while `others` play. It may not once it has
+    /// rested for long, or when another program has begun to play since.
+    fn lifts(&self, others: &[u32]) -> bool {
+        self.since.elapsed() < HELD && others.iter().all(|other| self.others.contains(other))
+    }
 }
 
 impl Remote {
@@ -182,7 +211,70 @@ impl Remote {
             shuffle: None,
             repeat: None,
             artwork: None,
+            #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+            held: None,
+            #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+            asking: None,
             _events,
+        }
+    }
+
+    /// Whether a `Play` or `Pause` was taken care of here, as one that may come from a headset.
+    ///
+    /// Earphones say `Play` as they are put in and `Pause` as they are taken out, and BlueZ hands
+    /// that to a player whatever else is being heard. The desktop's own buttons and the keyboard
+    /// say `PlayPause` instead. So with Bluetooth sound around, a `Play` only takes back a `Pause`
+    /// that came the same way, and starts nothing by itself.
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    fn guard(&mut self, command: &Command, cx: &mut Context<Self>) -> bool {
+        let playing = self.playback.read(cx).shown_playing(cx);
+        let wireless = (Sonora::global(cx).outputs.read(cx)).wireless();
+        match command {
+            Command::Pause if playing && wireless => {
+                self.held = Some(Held {
+                    since: Instant::now(),
+                    others: Vec::new(),
+                });
+                let others = cx.background_executor().spawn(async { beat::others() });
+                self.asking = Some(cx.spawn(async move |this, cx| {
+                    let others = others.await;
+                    this.update(cx, |this, _| {
+                        if let Some(held) = &mut this.held {
+                            held.others = others;
+                        }
+                    })
+                    .ok();
+                }));
+                false
+            }
+            Command::Play if !playing && wireless => {
+                if self.held.is_none() {
+                    log::info!("remote: a headset asked to play what it did not pause, ignored");
+                    return true;
+                }
+                let others = cx.background_executor().spawn(async { beat::others() });
+                self.asking = Some(cx.spawn(async move |this, cx| {
+                    let others = others.await;
+                    this.update(cx, |this, cx| {
+                        if !(this.held.take()).is_some_and(|held| held.lifts(&others)) {
+                            log::info!(
+                                "remote: a headset asked to play over something else, ignored"
+                            );
+                            return;
+                        }
+                        this.playback.update(cx, |playback, cx| playback.resume(cx));
+                    })
+                    .ok();
+                }));
+                true
+            }
+            // the listener took over
+            Command::Toggle => {
+                self.held = None;
+                self.asking = None;
+                false
+            }
+            _ => false,
         }
     }
 
@@ -190,6 +282,10 @@ impl Remote {
         #[cfg(any(target_os = "linux", target_os = "freebsd"))]
         if let Command::Quit = command {
             return cx.quit();
+        }
+        #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+        if self.guard(&command, cx) {
+            return;
         }
         // The widget already shows what it asked for, so the next report says what came of it.
         match command {
@@ -229,6 +325,11 @@ impl Remote {
     fn publish(&mut self, cx: &mut Context<Self>) {
         let landed = std::mem::take(&mut self.landed);
         let playback = self.playback.read(cx);
+        // music started some other way is no longer the headset's to start again
+        #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+        if playback.wants_playing() {
+            self.held = None;
+        }
         // Desktop media widgets follow the same device the player bar shows. In particular,
         // Spotify Connect playback can be active on a phone while the local engine is idle.
         let steered = playback.steered(cx);
@@ -473,4 +574,31 @@ fn shift(playback: &mut Playback, target: Duration, cx: &mut Context<Playback>) 
         .map(|track| track.duration)
         .unwrap_or(target);
     playback.seek(target.min(end), cx);
+}
+
+#[cfg(all(test, any(target_os = "linux", target_os = "freebsd")))]
+mod tests {
+    use super::*;
+
+    fn held(ago: Duration, others: &[u32]) -> Held {
+        Held {
+            since: Instant::now() - ago,
+            others: others.to_vec(),
+        }
+    }
+
+    #[test]
+    fn a_headset_takes_back_only_its_own_recent_pause() {
+        let brief = Duration::from_secs(20);
+        assert!(held(brief, &[]).lifts(&[]));
+        assert!(!held(HELD, &[]).lifts(&[]));
+    }
+
+    #[test]
+    fn a_headset_never_plays_over_what_began_since() {
+        let brief = Duration::from_secs(20);
+        // a program that always keeps a stream open does not count
+        assert!(held(brief, &[7]).lifts(&[7]));
+        assert!(!held(brief, &[7]).lifts(&[7, 9]));
+    }
 }

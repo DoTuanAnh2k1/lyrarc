@@ -2615,6 +2615,15 @@ impl Playback {
         }
     }
 
+    /// Pauses what plays here as the headphones it was heard on go away, so it does not carry on
+    /// out of the speakers.
+    pub(crate) fn take_off(&mut self, cx: &mut Context<Self>) {
+        if self.wants_playing() && self.steered(cx).is_none() {
+            log::info!("playback: the headphones went away, pausing");
+            self.pause(cx);
+        }
+    }
+
     pub fn toggle_play(&mut self, cx: &mut Context<Self>) {
         if let Some(remote) = self.steered(cx) {
             self.steer_playing(!remote.state.playing, cx);
@@ -3471,8 +3480,9 @@ impl Playback {
         // a play the engine has yet to confirm, as when the output it woke had to reopen,
         // still plays on the new one
         let playing = match self.state {
-            PlaybackState::Playing => Some(true),
-            PlaybackState::Loading | PlaybackState::Paused => Some(self.intent == Intent::Play),
+            PlaybackState::Playing | PlaybackState::Loading | PlaybackState::Paused => {
+                Some(self.intent == Intent::Play)
+            }
             PlaybackState::Idle => Some(false),
             PlaybackState::Failed(_) => None,
         };

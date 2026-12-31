@@ -11,6 +11,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The ambient background in Now playing shows the cover's colors instead of a near black.
 
+### Fixed
+
+- Putting on Bluetooth headphones no longer starts the music on Linux, unless taking them off had just paused it.
+- Music pauses on Linux when its headphones are disconnected instead of carrying on out of the speakers.
+
 ## [1.0.0] - 2026-12-30
 
 The first release of Lyrarc, forked from Sonora 0.55.2.

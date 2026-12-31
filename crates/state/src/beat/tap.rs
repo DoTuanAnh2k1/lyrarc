@@ -30,6 +30,8 @@ const SEARCH: Duration = Duration::from_millis(500);
 const CHECK: Duration = Duration::from_secs(2);
 /// How long to wait for sound before taking it to have stopped.
 const PATIENCE: Duration = Duration::from_millis(250);
+/// How long the server may take to answer a question.
+const ANSWER: Duration = Duration::from_secs(2);
 /// The level under which a stream is silent, which a paused player sends for a while.
 const HUSH: f32 = 1e-4;
 /// How far earphones over Bluetooth play behind the server, about, which says nothing of it.
@@ -148,6 +150,7 @@ impl Line {
     fn open() -> Result<Self> {
         let path = pulseaudio::socket_path_from_env().context("cannot find the sound server")?;
         let socket = UnixStream::connect(path).context("cannot reach the sound server")?;
+        socket.set_read_timeout(Some(ANSWER))?;
         let mut line = Self {
             socket: BufReader::new(socket),
             version: protocol::MAX_VERSION,
@@ -244,14 +247,35 @@ impl Line {
     }
 }
 
+/// The streams of other programs that play now, by the number the server gives each.
+pub(super) fn others() -> Result<Vec<u32>> {
+    let mut line = Line::open()?;
+    let inputs = line.ask::<SinkInputInfoList>(&Command::GetSinkInputInfoList)?;
+    Ok(foreign(&inputs, std::process::id()))
+}
+
+/// The streams out of `inputs` that play and carry none of the music, with Sonora's own process
+/// being `own`.
+fn foreign(inputs: &[SinkInputInfo], own: u32) -> Vec<u32> {
+    let own = own.to_string();
+    (inputs.iter())
+        .filter(|input| !input.corked)
+        .filter(|input| !says(input, Prop::ApplicationProcessBinary, SOLOIST))
+        .filter(|input| !says(input, Prop::ApplicationProcessId, &own))
+        .map(|input| input.index)
+        .collect()
+}
+
+/// Whether the program behind a stream gives `wanted` for `prop`.
+fn says(input: &SinkInputInfo, prop: Prop, wanted: &str) -> bool {
+    (input.props.get(prop))
+        .map(|value| value.strip_suffix(&[0]).unwrap_or(value))
+        .is_some_and(|value| value == wanted.as_bytes())
+}
+
 /// Picks the stream that carries the music out of all that play: the one of Soloist, or the one of
 /// Sonora itself, whose process is `own`.
 fn pick(inputs: &[SinkInputInfo], own: u32) -> Option<Source> {
-    let says = |input: &SinkInputInfo, prop: Prop, wanted: &str| {
-        (input.props.get(prop))
-            .map(|value| value.strip_suffix(&[0]).unwrap_or(value))
-            .is_some_and(|value| value == wanted.as_bytes())
-    };
     let own = own.to_string();
     let playing = || inputs.iter().filter(|input| !input.corked);
     playing()
@@ -298,5 +322,16 @@ mod tests {
         // a paused Soloist leaves a local file to be heard
         let paused = input(5, "soloist", "71", true);
         assert_eq!(picked(&[browser, paused, own]), Some(4));
+    }
+
+    #[test]
+    fn other_programs_are_those_that_play_something_else() {
+        let inputs = [
+            input(3, "chrome", "50", false),
+            input(4, "sonora", "70", false),
+            input(5, "soloist", "71", false),
+            input(6, "firefox", "72", true),
+        ];
+        assert_eq!(foreign(&inputs, 70), [3]);
     }
 }
