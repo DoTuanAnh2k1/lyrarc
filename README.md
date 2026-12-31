@@ -79,7 +79,7 @@ Anywhere else, `/` goes to the search field.
 
 Lyrarc is made for Linux and used every day on Ubuntu with GNOME. The downloads are for 64-bit PCs with glibc 2.39 or
 newer, such as Ubuntu 24.04, Debian 13 and Fedora 40, and need a graphics driver with Vulkan. Downloads for macOS and
-Windows are being tried out and are not released yet.
+Windows start with version 1.1.0 and have had far less use.
 
 ### Ubuntu and Debian
 
@@ -101,9 +101,22 @@ cd lyrarc-*-linux-x86_64
 
 Lyrarc does not update itself on Linux. Install a newer download over the old one.
 
+### macOS
+
+For macOS 11 or newer, on Apple silicon and Intel. Download the `.dmg` from the
+[latest release](https://github.com/DoTuanAnh2k1/lyrarc/releases/latest) and drag Lyrarc into Applications. It carries no
+Apple certificate, so macOS refuses to open it the first time. Open **System Settings → Privacy & Security** and choose
+**Open Anyway**.
+
+### Windows
+
+For 64-bit PCs. Download the `windows-x86_64.zip` from the
+[latest release](https://github.com/DoTuanAnh2k1/lyrarc/releases/latest), unpack it and run `lyrarc.exe`. It is not signed
+either, so SmartScreen may ask first: choose **More info**, then **Run anyway**.
+
 ### Buttons in the top bar
 
-Both downloads carry a small extension for GNOME 46 to 50. Log out and back in once, then turn it on:
+Both Linux downloads carry a small extension for GNOME 46 to 50. Log out and back in once, then turn it on:
 
 ```sh
 gnome-extensions enable lyrarc-controls@lyrarc
@@ -120,7 +133,7 @@ the two share those folders and take turns: while one is running, starting the o
 ### From source
 
 You need [rustup](https://rustup.rs), a C++ compiler, `cmake`, `pkg-config` and the development packages for ALSA,
-D-Bus, fontconfig, libxkbcommon, libxcb, libX11 and SQLite. The packages are made on Debian or Ubuntu:
+D-Bus, fontconfig, libxkbcommon, libxcb, libX11 and SQLite. The Linux packages are made on Debian or Ubuntu:
 
 ```sh
 git clone https://github.com/DoTuanAnh2k1/lyrarc.git
@@ -129,33 +142,35 @@ cargo build --release --locked --package sonora
 scripts/package-linux.sh target/release/sonora dist
 ```
 
+The downloads for macOS and Windows come from the `package` workflow in this repository.
+
 ## Translations
 
 <!-- i18n:start -->
 
 | Language | Translated | Coverage |
 | --- | --- | --- |
-| English (`en-US`) | 1730/1730 | 100% |
-| Deutsch (`de`) | 1484/1730 | 86% |
-| Español (`es`) | 1673/1730 | 97% |
-| Català (`ca`) | 1432/1730 | 83% |
-| Français (`fr`) | 1399/1730 | 81% |
-| Italiano (`it`) | 1399/1730 | 81% |
-| Bahasa Indonesia (`id`) | 1685/1730 | 97% |
-| 日本語 (`ja`) | 1399/1730 | 81% |
-| 한국어 (`ko`) | 1724/1730 | 100% |
-| Русский (`ru`) | 1478/1730 | 85% |
-| Українська (`uk`) | 1418/1730 | 82% |
-| Polski (`pl`) | 1399/1730 | 81% |
-| Čeština (`cs`) | 1500/1730 | 87% |
-| Português (Brasil) (`pt-BR`) | 1399/1730 | 81% |
-| Português (Portugal) (`pt-PT`) | 1399/1730 | 81% |
-| 简体中文 (`zh-CN`) | 1399/1730 | 81% |
-| 繁體中文 (`zh-TW`) | 1670/1730 | 97% |
-| Türkçe (`tr`) | 1691/1730 | 98% |
-| Shqip (`sq`) | 1399/1730 | 81% |
-| Tiếng Việt (`vi`) | 1403/1730 | 81% |
-| فارسی (`fa`) | 1685/1730 | 97% |
+| English (`en-US`) | 1731/1731 | 100% |
+| Deutsch (`de`) | 1484/1731 | 86% |
+| Español (`es`) | 1673/1731 | 97% |
+| Català (`ca`) | 1432/1731 | 83% |
+| Français (`fr`) | 1399/1731 | 81% |
+| Italiano (`it`) | 1399/1731 | 81% |
+| Bahasa Indonesia (`id`) | 1685/1731 | 97% |
+| 日本語 (`ja`) | 1399/1731 | 81% |
+| 한국어 (`ko`) | 1724/1731 | 100% |
+| Русский (`ru`) | 1478/1731 | 85% |
+| Українська (`uk`) | 1418/1731 | 82% |
+| Polski (`pl`) | 1399/1731 | 81% |
+| Čeština (`cs`) | 1500/1731 | 87% |
+| Português (Brasil) (`pt-BR`) | 1399/1731 | 81% |
+| Português (Portugal) (`pt-PT`) | 1399/1731 | 81% |
+| 简体中文 (`zh-CN`) | 1399/1731 | 81% |
+| 繁體中文 (`zh-TW`) | 1670/1731 | 96% |
+| Türkçe (`tr`) | 1691/1731 | 98% |
+| Shqip (`sq`) | 1399/1731 | 81% |
+| Tiếng Việt (`vi`) | 1404/1731 | 81% |
+| فارسی (`fa`) | 1685/1731 | 97% |
 
 <!-- i18n:end -->
 
@@ -177,7 +192,7 @@ Lyrarc. Lyrarc is a modified version of Sonora 0.55.2, first published in Decemb
 Both are free software, released under the [GNU General Public License version
 3 or later](COPYING).
 
-Lyrarc is an unofficial client, and not affiliated with Sonora or any music service.
+Lyrarc is an unofficial client and is not affiliated with Sonora or any music service.
 
 The binary also embeds the [Inter](https://github.com/rsms/inter) and
 [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) typefaces (SIL
