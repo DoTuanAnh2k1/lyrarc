@@ -7,15 +7,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Now playing carries the maker's signature in its corner.
+
 ### Changed
 
 - The ambient background in Now playing shows the cover's colors instead of a near black.
-- Now playing uses less CPU, and a window behind others draws at most 30 frames a second.
+- Now playing uses less CPU, most of all behind other windows.
 
 ### Fixed
 
-- Putting on Bluetooth headphones no longer starts the music on Linux, unless taking them off had just paused it.
-- Music pauses on Linux when its headphones are disconnected instead of carrying on out of the speakers.
+- Putting on Bluetooth headphones no longer starts the music on Linux.
+- Music pauses on Linux when its headphones disconnect.
 
 ## [1.0.0] - 2026-12-30
 

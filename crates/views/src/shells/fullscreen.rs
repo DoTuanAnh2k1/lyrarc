@@ -7,10 +7,10 @@ use gpui::prelude::*;
 use gpui::{
     AnyElement, AnyView, App, Bounds, ClickEvent, Context, Corners, Entity, EntityId, FocusHandle,
     FontWeight, KeyDownEvent, MouseButton, MouseDownEvent, MouseExitEvent, MouseMoveEvent,
-    MouseUpEvent, Pixels, Point, Render, ScrollEvent, SharedString, SpringConfig, SpringState,
-    Stateful, StyleRefinement, Task, TextRun, TextShadow,
+    MouseUpEvent, Pixels, Point, Render, ScrollEvent, SharedString, Size, SpringConfig,
+    SpringState, Stateful, StyleRefinement, Task, TextRun, TextShadow,
 };
-use gpui::{Div, Window, anchored, canvas, div, phi, px, rems};
+use gpui::{Div, Window, anchored, canvas, div, phi, px, rems, svg};
 use i18n::t;
 use input::{
     ToggleFullscreen, ToggleLyrics, ToggleQueue, ToggleWindowFullscreen, WORKSPACE_CONTEXT,
@@ -130,6 +130,13 @@ const DOCK_BLUR: Pixels = px(8.);
 /// Below this the dock's blur is not worth a layer of its own.
 const DOCK_BLUR_LEAST: Pixels = px(0.05);
 const REST: Duration = Duration::from_millis(1000);
+/// How large the signature is, in the proportions of its drawing, and how much of the text colour
+/// it takes.
+const SIGNATURE: Size<Pixels> = Size {
+    width: px(81.),
+    height: px(25.),
+};
+const SIGNATURE_INK: f32 = 0.45;
 const WAKE_DEBOUNCE: Duration = Duration::from_millis(400);
 /// How far the pointer has to travel, in pixels, before it wakes the controls, so the drift a
 /// resting hand gives a trackpad or a sensitive mouse leaves them asleep.
@@ -1752,6 +1759,27 @@ impl FullscreenView {
             .child(self.corner_leave(hide, idle, window, cx))
     }
 
+    /// The maker's signature in the bottom left corner, level with the buttons in the other one and
+    /// in line with the song's title, `left` from the page's edge. It is only drawn on the page, so
+    /// clicks go through it.
+    fn signature(&self, left: Pixels, window: &Window, cx: &App) -> impl IntoElement {
+        let theme = *cx.theme();
+        div()
+            .absolute()
+            .bottom(-PlayerBar::fullscreen_drop(window, cx))
+            .left(left)
+            .h(snapped(theme.metrics.player_bar, window))
+            .flex()
+            .items_center()
+            .child(
+                svg()
+                    .path(icons::path("icons/chronnie.svg"))
+                    .w(SIGNATURE.width)
+                    .h(SIGNATURE.height)
+                    .text_color(theme.foreground.opacity(SIGNATURE_INK)),
+            )
+    }
+
     /// The button that has the window fill the screen, or gives it back its frame. A pointer resting
     /// on it keeps the controls awake, as one on the leave button does.
     fn window_button(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -2535,6 +2563,10 @@ impl Render for FullscreenView {
                             window,
                             cx,
                         ))
+                    })
+                    .when(columns, |this| {
+                        let left = rem * PAGE_SIDE + (column - side) / 2.;
+                        this.child(self.signature(left, window, cx))
                     })
                     .when(idle < 1. || hide < 1., |this| {
                         this.child(self.corner(hide, idle, window, cx))
