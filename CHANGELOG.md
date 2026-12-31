@@ -13,6 +13,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Song lists give the artists a column of their own before the title.
 - The sidebar is larger and lists only Home and your playlists, yours first.
 - Home is one search field for songs, with a button to add each to a playlist.
 - The ambient background in Now playing shows the cover's colors instead of a near black.

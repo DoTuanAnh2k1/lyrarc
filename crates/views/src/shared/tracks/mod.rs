@@ -1153,7 +1153,11 @@ impl TableSource for TrackSource {
             TrackField::Cover => ArtworkCell::new(&cell, track.cover.as_deref().map(str::to_owned))
                 .into_any_element(),
             TrackField::Title => self.title_cell(&cell, track, title, detail, cx),
-            TrackField::Artists => self.artist_cell(&cell, track, detail),
+            // the artists lead the row, so they draw in the title's ink rather than a detail's
+            TrackField::Artists => {
+                let ink = title.unwrap_or_else(|| cx.theme().foreground);
+                self.artist_cell(&cell, track, ink)
+            }
             TrackField::Album => self.album_cell(&cell, track, detail, cx),
             TrackField::Genre => TextCell::new(&cell, track.genres.join(", "))
                 .text_color(detail)

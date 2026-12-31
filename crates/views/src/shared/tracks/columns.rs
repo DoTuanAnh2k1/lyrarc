@@ -38,23 +38,30 @@ const TITLE: ColumnSpec<TrackField> = ColumnSpec {
     field: TrackField::Title,
     key: "title",
     header: "column-title",
-    width: Width::Fill(0.515),
+    width: Width::Fill(0.45),
     rank: ESSENTIAL,
     ..COLUMN
 };
 
-/// The artists of a track, off until the listener turns the column on. While it is off, or once a
-/// narrow table has no room for it, the artists draw under the title. Compact rows have no room
-/// there, so they show the column until the listener hides it.
+/// The artists of a track, which lead its title. While the listener keeps the column off, or once
+/// a narrow table has no room for it, the artists draw under the title instead, unless the rows
+/// are compact and have no room there.
 const ARTISTS: ColumnSpec<TrackField> = ColumnSpec {
     field: TrackField::Artists,
     key: "artists",
     header: "column-artist",
-    width: Width::Fill(0.212),
+    width: Width::Fill(0.277),
     rank: HANDY,
     folds: true,
-    optional: true,
     ..COLUMN
+};
+
+/// The artists on an artist's own page, off until the listener turns the column on, since most
+/// rows would only repeat whose page it is.
+const PAGE_ARTISTS: ColumnSpec<TrackField> = ColumnSpec {
+    rank: SPARE,
+    optional: true,
+    ..ARTISTS
 };
 
 const ALBUM: ColumnSpec<TrackField> = ColumnSpec {
@@ -168,19 +175,19 @@ const RANDOM: ColumnSpec<TrackField> = ColumnSpec {
 };
 
 pub(crate) const LIBRARY_COLUMNS: &[ColumnSpec<TrackField>] = &[
-    INDEX, COVER, TITLE, ARTISTS, ALBUM, GENRE, ADDED_AT, DURATION,
+    INDEX, COVER, ARTISTS, TITLE, ALBUM, GENRE, ADDED_AT, DURATION,
 ];
 
 /// The songs of the library page, which alone can date the favorites apart from the catalog.
 pub(crate) const SONGS_COLUMNS: &[ColumnSpec<TrackField>] = &[
-    INDEX, COVER, TITLE, ARTISTS, ALBUM, GENRE, ADDED_AT, LIKED_AT, DURATION, RANDOM,
+    INDEX, COVER, ARTISTS, TITLE, ALBUM, GENRE, ADDED_AT, LIKED_AT, DURATION, RANDOM,
 ];
 
 pub(crate) const PLAYLIST_COLUMNS_SHARED: &[ColumnSpec<TrackField>] = &[
     INDEX,
     COVER,
-    TITLE,
     ARTISTS,
+    TITLE,
     ALBUM,
     GENRE,
     CREDITED_AT,
@@ -188,21 +195,21 @@ pub(crate) const PLAYLIST_COLUMNS_SHARED: &[ColumnSpec<TrackField>] = &[
 ];
 
 pub(crate) const PLAYLIST_COLUMNS_BLEND: &[ColumnSpec<TrackField>] = &[
-    INDEX, COVER, TITLE, ARTISTS, ALBUM, GENRE, ADDED_BY, DURATION,
+    INDEX, COVER, ARTISTS, TITLE, ALBUM, GENRE, ADDED_BY, DURATION,
 ];
 
 /// Internet radio stations, which have a name and a logo and none of a song's other columns.
 pub(crate) const STATION_COLUMNS: &[ColumnSpec<TrackField>] = &[INDEX, COVER, TITLE];
 
 pub(crate) const HISTORY_COLUMNS: &[ColumnSpec<TrackField>] = &[
-    INDEX, COVER, TITLE, ARTISTS, ALBUM, GENRE, PLAYED_AT, DURATION,
+    INDEX, COVER, ARTISTS, TITLE, ALBUM, GENRE, PLAYED_AT, DURATION,
 ];
 
 pub(crate) const ARTIST_COLUMNS: &[ColumnSpec<TrackField>] = &[
     INDEX,
     COVER,
+    PAGE_ARTISTS,
     TITLE,
-    ARTISTS.ranked(SPARE),
     ALBUM.ranked(HANDY),
     PLAYS,
     DURATION,
@@ -211,8 +218,8 @@ pub(crate) const ARTIST_COLUMNS: &[ColumnSpec<TrackField>] = &[
 pub(crate) const ARTIST_COLUMNS_LEAN: &[ColumnSpec<TrackField>] = &[
     INDEX,
     COVER,
+    PAGE_ARTISTS,
     TITLE,
-    ARTISTS.ranked(SPARE),
     ALBUM.ranked(HANDY),
     DURATION,
 ];
