@@ -516,7 +516,7 @@ impl Releases {
                 let read = this.oldest.unwrap_or_else(now);
                 // A read some artists failed shows only part of what is new. It never replaces
                 // a whole read's releases, and it is neither stored nor counted as fresh, so
-                // the next visit to Home reads again.
+                // the next read starts over.
                 let whole = this.failed.is_empty();
                 if this.state == ReleasesState::Ready && (whole || this.latest.is_empty()) {
                     this.latest = Rc::new(

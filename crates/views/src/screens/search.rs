@@ -30,7 +30,7 @@ use crate::shared::artist_links::ArtistLinks as _;
 use crate::shared::cards;
 use crate::shared::hits::{HitActions as _, HitCard as _, KindName as _};
 use crate::shared::menus::{Item, ItemMenu};
-use crate::shared::page::Page;
+use crate::shared::page::{Page, bring_into_view};
 use crate::shared::pins::Pinned as _;
 use crate::shared::shelves;
 use crate::shared::station_menu::station_menu;
@@ -904,20 +904,7 @@ impl SearchView {
             false => Pixels::ZERO,
         };
         let top = (height + gap) * row as f32 + above;
-        let visible = scroll.bounds().size.height;
-        if visible <= Pixels::ZERO {
-            return;
-        }
-        let offset = scroll.offset();
-        let shown = -offset.y;
-        let delta = if top < shown {
-            top - shown
-        } else if top + height > shown + visible {
-            top + height - (shown + visible)
-        } else {
-            return;
-        };
-        scroll.set_offset(gpui::point(offset.x, offset.y - delta));
+        bring_into_view(&scroll, top, height);
     }
 
     fn bar(&self, column: usize, stacked: bool) -> &Entity<Scrollbar> {

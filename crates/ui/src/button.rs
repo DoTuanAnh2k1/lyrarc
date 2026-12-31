@@ -97,6 +97,8 @@ pub struct Button {
     /// What a screen reader calls the button when that differs from the visible label.
     name: Option<SharedString>,
     icon: Option<SharedString>,
+    /// How large the icon draws, for a row whose text is set larger than a button's.
+    icon_size: Pixels,
     /// A small element drawn after the icon and before the label, as a picker's curve sketch.
     leading: Option<AnyElement>,
     /// A small element drawn right after the label, as an info hint about the row.
@@ -160,6 +162,7 @@ impl Button {
             reserve: Vec::new(),
             name: None,
             icon: None,
+            icon_size: ICON,
             leading: None,
             beside: None,
             detail: None,
@@ -242,6 +245,12 @@ impl Button {
 
     pub fn icon(mut self, path: impl Into<SharedString>) -> Self {
         self.icon = Some(path.into());
+        self
+    }
+
+    /// Draws the icon at `size` instead of a button's usual one.
+    pub fn icon_size(mut self, size: Pixels) -> Self {
+        self.icon_size = size;
         self
     }
 
@@ -517,6 +526,7 @@ impl RenderOnce for Button {
             reserve,
             name,
             icon,
+            icon_size,
             leading,
             beside,
             detail,
@@ -549,6 +559,9 @@ impl RenderOnce for Button {
             on_click,
             on_hover,
         } = self;
+        let glyph = |path, color, turn, scale, shift| {
+            glyph(path, color, turn, scale, shift).size(icon_size)
+        };
         // a button with a tooltip of its own keeps a cut-short label from raising a second one
         let tipped = tooltip.is_some() || reason.is_some();
 
@@ -724,7 +737,7 @@ impl RenderOnce for Button {
             let label =
                 window.with_text_style(Some(text), |window| text_width(label.clone(), window));
             let parts = [
-                icon.as_ref().map(|_| ICON),
+                icon.as_ref().map(|_| icon_size),
                 Some(label.ceil()),
                 trailing.as_ref().map(|_| ICON),
             ];
@@ -945,7 +958,7 @@ impl RenderOnce for Button {
                             div()
                                 .relative()
                                 .flex_none()
-                                .size(ICON)
+                                .size(icon_size)
                                 .child(coming)
                                 .child(going.absolute().top_0().left_0())
                                 .into_any_element(),
@@ -972,7 +985,7 @@ impl RenderOnce for Button {
                             Some(gone) => div()
                                 .relative()
                                 .flex_none()
-                                .size(ICON)
+                                .size(icon_size)
                                 .child(shown)
                                 .child(gone.absolute().top_0().left_0())
                                 .into_any_element(),

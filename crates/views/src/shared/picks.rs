@@ -2,11 +2,10 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{App, ClickEvent, Entity, MouseDownEvent, Pixels, SharedString, Window, div};
-use music::{GenreItem, Track};
+use music::Track;
 use state::Playback;
 use ui::{ActiveTheme as _, Button, Card, Label, snapped};
 
-use crate::shared::cards;
 use crate::shared::shelves::{PagedHead, PagingClick};
 use crate::shared::track_card::{ContextHandler, StartHandler, TrackCard};
 
@@ -49,22 +48,6 @@ impl Shape {
     }
 }
 
-/// What the deck lists: a run of tracks that queue together, or shelf items of any kind that
-/// each stand alone.
-enum Rows {
-    Tracks(Rc<Vec<Track>>),
-    Mixed(Rc<Vec<GenreItem>>),
-}
-
-impl Rows {
-    fn len(&self) -> usize {
-        match self {
-            Self::Tracks(tracks) => tracks.len(),
-            Self::Mixed(items) => items.len(),
-        }
-    }
-}
-
 /// A deck of list rows in up to three columns, framed together under a title and paged with the
 /// arrows beside it.
 #[derive(IntoElement)]
@@ -73,7 +56,7 @@ pub(crate) struct Picks {
     title: &'static str,
     action: Option<Button>,
     vacancy: &'static str,
-    rows: Rows,
+    tracks: Rc<Vec<Track>>,
     playback: Entity<Playback>,
     width: Pixels,
     page: usize,
@@ -100,36 +83,7 @@ impl Picks {
             title: "",
             action: None,
             vacancy: "",
-            rows: Rows::Tracks(tracks),
-            playback,
-            width,
-            page,
-            depth: ROWS,
-            detailed: false,
-            credited: false,
-            loading: false,
-            on_previous: None,
-            on_next: None,
-            on_context_menu: None,
-            on_start: None,
-        }
-    }
-
-    /// A deck of shelf items rather than tracks: each row plays or opens on its own, so
-    /// `on_start` goes unused, and `on_context_menu` still names the row by its place.
-    pub(crate) fn mixed(
-        id: &'static str,
-        items: Rc<Vec<GenreItem>>,
-        playback: Entity<Playback>,
-        width: Pixels,
-        page: usize,
-    ) -> Self {
-        Self {
-            id,
-            title: "",
-            action: None,
-            vacancy: "",
-            rows: Rows::Mixed(items),
+            tracks,
             playback,
             width,
             page,
@@ -215,13 +169,13 @@ impl Picks {
 impl RenderOnce for Picks {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = *cx.theme();
-        let shape = Shape::deep(self.width, self.rows.len(), self.depth);
+        let shape = Shape::deep(self.width, self.tracks.len(), self.depth);
         let depth = shape.rows;
         let page = self.page.min(shape.pages.saturating_sub(1));
         let start = page * shape.slots();
         let row = snapped(theme.metrics.list_row, window);
-        let rows = self.rows;
-        let empty = rows.len() == 0;
+        let tracks = self.tracks;
+        let empty = tracks.is_empty();
         let barren = empty && !self.loading;
         let id = self.id;
         let on_previous = self.on_previous;
@@ -274,42 +228,22 @@ impl RenderOnce for Picks {
                                         |slot| {
                                             let place = start + column * depth + slot;
 
-                                            match &rows {
-                                                Rows::Tracks(tracks) if place < tracks.len() => {
-                                                    TrackCard::new(
-                                                        id,
-                                                        place,
-                                                        tracks.clone(),
-                                                        self.playback.clone(),
-                                                    )
-                                                    .detailed(self.detailed)
-                                                    .credited(self.credited)
-                                                    .context(on_context_menu.clone())
-                                                    .start(on_start.clone())
-                                                    .render(cx)
-                                                    .into_any_element()
+                                            match place < tracks.len() {
+                                                true => TrackCard::new(
+                                                    id,
+                                                    place,
+                                                    tracks.clone(),
+                                                    self.playback.clone(),
+                                                )
+                                                .detailed(self.detailed)
+                                                .credited(self.credited)
+                                                .context(on_context_menu.clone())
+                                                .start(on_start.clone())
+                                                .render(cx)
+                                                .into_any_element(),
+                                                false => {
+                                                    div().flex_none().h(row).into_any_element()
                                                 }
-
-                                                Rows::Mixed(items) if place < items.len() => {
-                                                    let context = on_context_menu.clone();
-
-                                                    cards::listed(
-                                                        (id, place),
-                                                        &items[place],
-                                                        &self.playback,
-                                                        cx,
-                                                    )
-                                                    .aria_position_in_set(place + 1)
-                                                    .aria_size_of_set(items.len())
-                                                    .when_some(context, |card, handler| {
-                                                        card.menu(move |event, window, cx| {
-                                                            handler(place, event, window, cx)
-                                                        })
-                                                    })
-                                                    .into_any_element()
-                                                }
-
-                                                _ => div().flex_none().h(row).into_any_element(),
                                             }
                                         },
                                     ))

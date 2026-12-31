@@ -402,7 +402,7 @@ const DEFAULT_VOLUME: f32 = 0.7;
 const MIN_FRAME_RATE: u32 = 15;
 /// How many chosen search results the history keeps, across every provider.
 const PICKS: usize = 40;
-const DEFAULT_SIDEBAR_WIDTH: f32 = 195.;
+const DEFAULT_SIDEBAR_WIDTH: f32 = 300.;
 const DEFAULT_SIDEBAR_RIGHT_WIDTH: f32 = 254.;
 const DEFAULT_FONT_SIZE: f32 = 14.;
 const DEFAULT_LYRICS_SCALE: f32 = 1.;
@@ -1205,7 +1205,6 @@ struct StateValues {
     filters: HashMap<String, HashMap<String, FilterValue>>,
     views: HashMap<String, Mode>,
     pinned: Vec<Held>,
-    sidebar_pinned_open: bool,
     sidebar_full_library: bool,
     sidebar_pin_sort: String,
     sidebar_pin_reversed: bool,
@@ -1251,7 +1250,6 @@ impl Default for StateValues {
             filters: HashMap::new(),
             views: HashMap::new(),
             pinned: Vec::new(),
-            sidebar_pinned_open: false,
             sidebar_full_library: false,
             sidebar_pin_sort: String::new(),
             sidebar_pin_reversed: false,
@@ -3001,17 +2999,7 @@ impl AppSettings {
         self.schedule_save(cx);
     }
 
-    /// Whether the sidebar's pinned section is expanded. Collapsed on a first run.
-    pub fn sidebar_pinned_open(&self) -> bool {
-        self.state.sidebar_pinned_open
-    }
-
-    pub fn set_sidebar_pinned_open(&mut self, open: bool, cx: &mut Context<Self>) {
-        self.state.sidebar_pinned_open = open;
-        self.schedule_state_save(cx);
-    }
-
-    /// Whether the sidebar lists the rest of the library under the pins.
+    /// Whether the sidebar lists the whole library under the pins rather than its playlists.
     pub fn sidebar_full_library(&self) -> bool {
         self.state.sidebar_full_library
     }
@@ -4425,9 +4413,8 @@ mod tests {
     }
 
     #[test]
-    fn the_pinned_section_starts_closed_in_the_dragged_order() {
+    fn the_sidebar_starts_with_playlists_in_the_dragged_order() {
         let state = StateValues::default();
-        assert!(!state.sidebar_pinned_open);
         assert!(!state.sidebar_full_library);
         assert!(!state.sidebar_pin_reversed);
         assert!(PinSort::from_id(&state.sidebar_pin_sort).is_none());

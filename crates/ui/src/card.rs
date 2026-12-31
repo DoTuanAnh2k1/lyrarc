@@ -38,6 +38,8 @@ const SCRIM_MIN: Pixels = px(14.);
 const PLAYING_GLYPH: &str = "icons/audio-lines.svg";
 /// The room between a card's title and its caption in rems, the `gap_1p5` of a track row.
 const TEXT_GAP: f32 = 0.375;
+/// How much taller a roomy card stands than a list row.
+const ROOMY: f32 = 1.2;
 
 pub const CARD_GROUP: &str = "card";
 
@@ -93,6 +95,8 @@ pub struct Card {
     stops: bool,
     chosen: bool,
     tucked: bool,
+    /// Whether the card is a list row drawn larger, see [`Card::roomy`].
+    roomy: bool,
     glance: bool,
     action: Option<AnyElement>,
     /// Whether the hover action takes no room until the card is hovered.
@@ -143,6 +147,7 @@ impl Card {
             stops: false,
             chosen: false,
             tucked: false,
+            roomy: false,
             glance: false,
             action: None,
             collapsed: false,
@@ -372,6 +377,17 @@ impl Card {
         self
     }
 
+    /// Draws a list row larger, cover and text alike, for a short list that is steered by.
+    pub fn roomy(mut self) -> Self {
+        self.roomy = true;
+        self
+    }
+
+    /// How tall a roomy card stands.
+    pub fn roomy_height(window: &Window, cx: &App) -> Pixels {
+        snapped(cx.theme().metrics.list_row * ROOMY, window)
+    }
+
     pub fn loading(mut self) -> Self {
         self.loading = true;
         self.fill = false;
@@ -471,6 +487,7 @@ impl RenderOnce for Card {
             stops,
             chosen,
             tucked,
+            roomy,
             glance,
             action,
             collapsed,
@@ -480,7 +497,15 @@ impl RenderOnce for Card {
 
         let theme = *cx.theme();
         let inset = theme.metrics.pad;
-        let height = snapped(theme.metrics.list_row, window);
+        let height = match roomy {
+            true => Self::roomy_height(window, cx),
+            false => snapped(theme.metrics.list_row, window),
+        };
+        let size = size.or_else(|| roomy.then_some(Text::Heading));
+        let caption_size = match roomy {
+            true => Text::Label,
+            false => Text::Small,
+        };
         let listed = art.is_none() && tile.is_none();
         // The play button wears the cover's own colours once the cache has the art,
         // and the theme's primary until then.
@@ -766,7 +791,7 @@ impl RenderOnce for Card {
                 .min_w_0()
                 .truncate()
                 .tails()
-                .text_size(theme.text(Text::Small))
+                .text_size(theme.text(caption_size))
                 .text_color(theme.muted_foreground)
                 .child(meta),
         });

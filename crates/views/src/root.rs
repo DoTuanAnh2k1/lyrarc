@@ -11,7 +11,7 @@ use music::TrackId;
 use music::features::Playcounts;
 use router::{Destination, LibraryTab, NavigationEvent, back, forward, navigate};
 use state::{
-    ArtistDetail, BrowsePage, Detail, FolderShuffle, GenreDetails, Genres, HistoryState, Home, Io,
+    ArtistDetail, BrowsePage, Detail, FolderShuffle, GenreDetails, Genres, HistoryState, Io,
     Library, LibraryState, Network, Playback, PlaybackEvent, Profile, Queue, Reconnected,
     SYSTEM_FONT, Scan, Search, Session, SessionState, Shelf, SideTab, SongDetail, Sonora,
 };
@@ -307,21 +307,6 @@ impl Root {
             cx.new(|cx| LibraryView::new(library.clone(), playback.clone(), window, cx));
 
         let io = Io::global(cx);
-        let newest = Sonora::global(cx).releases.clone();
-        let settings = Sonora::global(cx).settings.clone();
-        let plays = Sonora::global(cx).history.clone();
-        let home_state = cx.new(|cx| {
-            Home::new(
-                library.clone(),
-                session.clone(),
-                settings,
-                newest,
-                plays,
-                io.clone(),
-                cx,
-            )
-        });
-        let home = cx.new(|cx| HomeView::new(home_state, playback.clone(), cx));
         let history = Sonora::global(cx).history.clone();
         let history = cx.new(|cx| HistoryView::new(history, playback.clone(), window, cx));
         let releases = Sonora::global(cx).releases.clone();
@@ -340,6 +325,8 @@ impl Root {
             )
         };
         let queries = cx.new(|cx| searcher(cx).with_column_previews());
+        let songs = cx.new(|cx| searcher(cx).for_songs());
+        let home = cx.new(|cx| HomeView::new(songs, playback.clone(), cx));
         let suggestions = cx.new(searcher);
         // The quick search asks on its own, so typing in it leaves the search screen as it was.
         let quick = cx.new(searcher);
@@ -668,12 +655,19 @@ impl Root {
         self.open_search(cx);
     }
 
-    /// Focuses the filter of the page on show. In settings that is the settings search.
+    /// Focuses the filter of the page on show. In settings that is the settings search, and on
+    /// Home the field that finds songs.
     fn open_filter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let current = router::trail(cx).read(cx).current();
         if current.in_settings() {
             let search = self.screens.settings.read(cx).search();
             search.update(cx, |search, cx| search.focus(window, cx));
+            return;
+        }
+        if current == Destination::Home {
+            self.screens
+                .home
+                .update(cx, |home, cx| home.focus(window, cx));
             return;
         }
         let Some(toolbar) = self.toolbar.clone() else {
@@ -859,10 +853,6 @@ impl Root {
             Box::new(move |cx| matches!(library.read(cx).state(shelf), LibraryState::Loading))
         };
         Some(match destination {
-            Destination::Home => {
-                let home = self.screens.home.clone();
-                Box::new(move |cx| home.read(cx).is_loading(cx))
-            }
             Destination::History => {
                 let history = Sonora::global(cx).history.clone();
                 Box::new(move |cx| matches!(history.read(cx).state(), HistoryState::Loading))
@@ -910,7 +900,8 @@ impl Root {
                 let library = library.clone();
                 Box::new(move |cx| library.read(cx).outlining(shelf, cx))
             }
-            Destination::Search
+            Destination::Home
+            | Destination::Search
             | Destination::Settings(_)
             | Destination::Equalizer
             | Destination::Fullscreen
@@ -922,7 +913,6 @@ impl Root {
     fn reload_page(&mut self, destination: Destination, cx: &mut Context<Self>) {
         let library = Sonora::global(cx).library.clone();
         match destination {
-            Destination::Home => self.screens.home.update(cx, |home, cx| home.refresh(cx)),
             Destination::History => {
                 let history = Sonora::global(cx).history.clone();
                 history.update(cx, |history, cx| history.reload(cx));
@@ -978,7 +968,8 @@ impl Root {
             Destination::Folder(id) => library.update(cx, |library, cx| {
                 library.refresh(Shelf::of(&routed(&id)), cx)
             }),
-            Destination::Search
+            Destination::Home
+            | Destination::Search
             | Destination::Settings(_)
             | Destination::Equalizer
             | Destination::Fullscreen
@@ -1188,10 +1179,6 @@ impl Root {
         // Leaving settings is what clears the note about the last scan, so every move tells it.
         let settings = destination.in_settings();
         Scan::global(cx).update(cx, |scan, cx| scan.viewing_settings(settings, cx));
-        let home = matches!(destination, Destination::Home);
-        self.screens
-            .home
-            .update(cx, |view, cx| view.set_visible(home, cx));
         self.follow_settings(&destination, cx);
         if let Destination::Fullscreen = destination {
             self.view = RootView::Fullscreen;

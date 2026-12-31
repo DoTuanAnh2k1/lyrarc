@@ -105,6 +105,7 @@ user-playlists = Danh sách phát công khai
 user-playlists-empty = Chưa có danh sách phát công khai nào
 
 # home page
+home-add-to-playlist = Thêm vào danh sách phát
 home-quick-picks = Lựa chọn nhanh
 home-quick-picks-empty = Hãy thích vài bài hát và chúng sẽ xuất hiện ở đây
 home-recently-added = Mới thêm gần đây

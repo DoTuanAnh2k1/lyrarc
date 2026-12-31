@@ -6,7 +6,7 @@ use std::rc::Rc;
 use gpui::{App, Context, Entity};
 use logic::library::Shelf;
 use music::features::Pins as ProviderPins;
-use music::{ItemId, PinTarget, PinTargetKind, Track, TrackId};
+use music::{ItemId, PinTarget, PinTargetKind, Shape, Track, TrackId};
 use ui::{Pin, PinKind};
 
 use crate::library::{Library, LibraryEvent};
@@ -69,6 +69,8 @@ pub struct Pins {
     laid: OnceCell<Rc<Vec<Pin>>>,
     /// `library` as last laid out, cleared alongside `laid`.
     rest: OnceCell<Rc<Vec<Pin>>>,
+    /// `playlists` as last laid out, cleared alongside `laid`.
+    lists: OnceCell<Rc<Vec<Pin>>>,
     /// The digest of what the shelves last listed, so a library notify that changed nothing
     /// the sidebar shows does not rebuild it.
     seen: u64,
@@ -154,6 +156,7 @@ impl Pins {
             mirrored: HashMap::new(),
             laid: OnceCell::new(),
             rest: OnceCell::new(),
+            lists: OnceCell::new(),
             seen: 0,
             parted: HashMap::new(),
             unpinned: None,
@@ -177,12 +180,30 @@ impl Pins {
             .clone()
     }
 
-    /// Everything the shelves in use hold that is not pinned: albums, artists and playlists, laid
-    /// out the same way the pins above them are. Nothing else a provider lists belongs here,
-    /// since the sidebar can only open these three. Built once per change, like `entries`.
+    /// The pins that stand above the library, which are all but the liked songs, see `library`.
+    pub fn leading(&self, cx: &App) -> Vec<Pin> {
+        let mut pins = self.entries(cx).as_ref().clone();
+        pins.retain(|pin| pin.kind != PinKind::Liked);
+        pins
+    }
+
+    /// Everything the shelves in use hold that is not pinned, and the liked songs: albums, artists
+    /// and playlists, laid out the same way the pins above them are, the listener's own first. Nothing else a provider lists belongs here,
+    /// since the sidebar can only open these. Built once per change, like `entries`.
     pub fn library(&self, cx: &App) -> Rc<Vec<Pin>> {
         self.rest
-            .get_or_init(|| Rc::new(self.gather_library(cx)))
+            .get_or_init(|| Rc::new(self.gather(|_| true, cx)))
+            .clone()
+    }
+
+    /// The playlists out of `library`: the folders and the playlists outside one, and the liked
+    /// songs. Built once per change, like `entries`.
+    pub fn playlists(&self, cx: &App) -> Rc<Vec<Pin>> {
+        self.lists
+            .get_or_init(|| {
+                let listed = |kind| matches!(kind, PinKind::Folder | PinKind::Playlist);
+                Rc::new(self.gather(listed, cx))
+            })
             .clone()
     }
 
@@ -199,7 +220,8 @@ impl Pins {
             let outline = library.outline(shelf);
             for playlist in held.playlists() {
                 let filed = outline.is_filed(&playlist.id);
-                (&playlist.id, &playlist.name, &playlist.cover, filed).hash(&mut hasher);
+                (&playlist.id, &playlist.name, &playlist.cover).hash(&mut hasher);
+                (playlist.owned, playlist.track_count, filed).hash(&mut hasher);
             }
             outline.top().hash(&mut hasher);
             for folder in outline.folders() {
@@ -215,10 +237,11 @@ impl Pins {
         hasher.finish()
     }
 
-    /// Drops both laid-out lists so the next read rebuilds them.
+    /// Drops the laid-out lists so the next read rebuilds them.
     fn forget(&mut self) {
         self.laid.take();
         self.rest.take();
+        self.lists.take();
     }
 
     /// Forgets the laid-out lists and tells the observers.
@@ -227,12 +250,30 @@ impl Pins {
         cx.notify();
     }
 
-    fn gather_library(&self, cx: &App) -> Vec<Pin> {
+    /// What the shelves list of the `wanted` kinds and is not pinned. The listener's own playlists
+    /// and folders lead, then the liked songs of an account that keeps them, then the rest. The
+    /// liked songs hold that place pinned or not, since some providers pin them on their own.
+    fn gather(&self, wanted: impl Fn(PinKind) -> bool, cx: &App) -> Vec<Pin> {
         let pinned = self.dragged(cx);
+        let free = |pin: &Pin| !pinned.iter().any(|held| held.same(pin));
         let mut rest = self.shelved(false, cx);
-        rest.retain(|pin| !pinned.iter().any(|held| held.same(pin)));
+        rest.retain(|pin| wanted(pin.kind) && free(pin));
         self.lay_out(&mut rest, cx);
-        rest
+        let library = self.library.read(cx);
+        let own = |pin: &Pin| match pin.kind {
+            PinKind::Folder => true,
+            PinKind::Playlist => library
+                .playlist(&pinned_item(pin))
+                .is_some_and(|playlist| playlist.owned),
+            _ => false,
+        };
+        let (mut own, others): (Vec<Pin>, Vec<Pin>) = rest.into_iter().partition(own);
+        let kept = self.session.read(cx).shelf_in_use(Shelf::Streaming)
+            && library.shape(Shelf::Streaming) == Shape::Saved;
+        let liked = pinned.into_iter().find(|pin| pin.kind == PinKind::Liked);
+        own.extend(liked.or_else(|| kept.then(Pin::liked)));
+        own.extend(others);
+        own
     }
 
     /// Every album, artist, folder and playlist the shelves in use list, named and pictured as
@@ -365,7 +406,7 @@ impl Pins {
         }
     }
 
-    /// Pins at `gap`, a slot counted among the pins already shown, or moves an existing pin there.
+    /// Pins at `gap`, a slot counted among the [`leading`](Self::leading) pins, or moves an existing pin there.
     /// `None` appends, and never moves a pin that is already in the list.
     pub fn place(&mut self, pin: Pin, gap: Option<usize>, cx: &mut Context<Self>) {
         let Some(slug) = self.slug_of(&pin, cx) else {
@@ -373,6 +414,13 @@ impl Pins {
         };
         let pin = listed_station(pin, cx);
         let known = self.holds(&pin, cx);
+        let gap = gap.map(|gap| {
+            let entries = self.entries(cx);
+            self.leading(cx)
+                .get(gap)
+                .and_then(|next| entries.iter().position(|held| held.same(next)))
+                .unwrap_or(entries.len())
+        });
         match gap {
             Some(_) => self.settle(cx),
             None if known => return,

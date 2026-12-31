@@ -424,7 +424,7 @@ impl From<&ui::Pin> for Destination {
             ui::PinKind::Song => Destination::Song(id),
             ui::PinKind::Liked => Destination::Library(LibraryTab::Songs),
             ui::PinKind::Radio => Destination::Radio,
-            // A provider's station has no page, and Home is where its stations are listed.
+            // A provider's station has no page of its own, so it leads Home.
             ui::PinKind::Station => Destination::Home,
         }
     }

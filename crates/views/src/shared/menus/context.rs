@@ -9,8 +9,8 @@ use music::features::{
 };
 use music::universal::Lookup;
 use music::{
-    Album, Filed, GenreItem, ItemId, MediaKind, Playlist, RadioSeed, SavedArtist, SongRef, Station,
-    Track, TrackId,
+    Album, Filed, ItemId, MediaKind, Playlist, RadioSeed, SavedArtist, SongRef, Station, Track,
+    TrackId,
 };
 use router::{Destination, navigate};
 use state::{
@@ -62,18 +62,6 @@ pub(crate) enum Item {
 }
 
 impl Item {
-    /// The item behind a shelf card; a genre has no menu.
-    pub(crate) fn of(item: &GenreItem) -> Option<Self> {
-        match item {
-            GenreItem::Album(album) => Some(Self::Album(album.clone())),
-            GenreItem::Playlist(playlist) => Some(Self::Playlist(playlist.clone())),
-            GenreItem::Artist(artist) => Some(Self::Artist(artist.clone())),
-            GenreItem::Track(track) => Some(Self::Track(track.clone())),
-            GenreItem::Station(station) => Some(Self::Station(station.clone())),
-            GenreItem::Genre(_) => None,
-        }
-    }
-
     /// The item's menu. A track's carries the playlist and artist submenus, whose state
     /// `menus` holds; the rest need only the playback.
     pub(crate) fn menu(
@@ -168,6 +156,18 @@ impl ItemMenu {
             TrackColumns::default(),
             cx,
         )
+    }
+
+    /// The playlists `track` can go in, as a menu of its own, or `None` for a track no playlist
+    /// takes.
+    pub fn playlists_for(&self, track: &Track, cx: &App) -> Option<Menu> {
+        let id = track.id.clone()?;
+        let shelf = match (id.is_local(), id.plays_locally()) {
+            (true, _) => Shelf::Local,
+            (false, true) => return None,
+            (false, false) => Shelf::Streaming,
+        };
+        Some(self.playlist_rows(Addition::Tracks(vec![id]), shelf, Vec::new(), cx))
     }
 
     pub fn for_table_tracks(&self, tracks: &[Track], columns: TrackColumns, cx: &App) -> Menu {

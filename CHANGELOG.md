@@ -13,6 +13,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The sidebar is larger and lists only Home and your playlists, yours first.
+- Home is one search field for songs, with a button to add each to a playlist.
 - The ambient background in Now playing shows the cover's colors instead of a near black.
 - Now playing uses less CPU, most of all behind other windows.
 

@@ -238,8 +238,8 @@ impl Default for Panels {
                 vec![Back, Forward, Refresh],
                 Vec::new(),
                 Vec::new(),
-                vec![Home, Search, History],
-                vec![Songs, Albums, Artists, Playlists, Radio],
+                vec![Home],
+                Vec::new(),
                 vec![Sessions, Comments, Lyrics, Queue],
                 vec![Fullscreen],
             ],
@@ -405,13 +405,21 @@ impl Panels {
 }
 
 /// The slot an item goes back to when it is added without a drag: the one the default
-/// arrangement gives it, the sidebar for the pages it leaves out and the title bar's end for the
-/// controls.
+/// arrangement gives it, one of the sidebar's two for the pages it leaves out and the title bar's
+/// end for the controls.
 fn usual(item: Item) -> Slot {
     match Panels::default().find(item) {
         Some((slot, _)) => slot,
         None => match item {
-            Item::Picks | Item::Releases | Item::Settings | Item::Equalizer => Slot::Sidebar,
+            Item::Search
+            | Item::History
+            | Item::Picks
+            | Item::Releases
+            | Item::Settings
+            | Item::Equalizer => Slot::Sidebar,
+            Item::Songs | Item::Albums | Item::Artists | Item::Playlists | Item::Radio => {
+                Slot::Library
+            }
             Item::Members => Slot::Player,
             _ => Slot::TitleEnd,
         },

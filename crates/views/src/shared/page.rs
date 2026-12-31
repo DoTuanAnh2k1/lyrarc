@@ -4,7 +4,8 @@ use std::time::Duration;
 use gpui::prelude::*;
 use gpui::{
     AnyElement, App, Bounds, ContentMask, Element, ElementId, Entity, GlobalElementId,
-    InspectorElementId, Interactivity, LayoutId, Pixels, StyleRefinement, Window, div, px,
+    InspectorElementId, Interactivity, LayoutId, Pixels, ScrollHandle, StyleRefinement, Window,
+    div, px,
 };
 
 use ui::ActiveTheme as _;
@@ -23,6 +24,25 @@ pub(crate) const TABLE_BORDER: Pixels = px(1.);
 /// How long after the page last moved its glass still blurs the cheaper way, which outlasts
 /// the gap between two frames of a slow scroll.
 const SCROLL_HOLD: Duration = Duration::from_millis(120);
+
+/// Scrolls `scroll` just far enough to show the row standing `height` tall at `top` of its
+/// content, and leaves it alone when the row shows already.
+pub(crate) fn bring_into_view(scroll: &ScrollHandle, top: Pixels, height: Pixels) {
+    let visible = scroll.bounds().size.height;
+    if visible <= Pixels::ZERO {
+        return;
+    }
+    let offset = scroll.offset();
+    let shown = -offset.y;
+    let delta = if top < shown {
+        top - shown
+    } else if top + height > shown + visible {
+        top + height - (shown + visible)
+    } else {
+        return;
+    };
+    scroll.set_offset(gpui::point(offset.x, offset.y - delta));
+}
 
 /// Draws the page's table once the page knows how it stands, see [`bleed`].
 type DrawTable = Box<dyn FnOnce(Frame, &App) -> AnyElement>;
@@ -46,8 +66,6 @@ pub(crate) struct Page {
     scroller: Scroller,
     bar: Entity<Scrollbar>,
     side: Pixels,
-    /// Whether the side padding sits on whole pixels.
-    snapped: bool,
     parts: Vec<Part>,
     /// The table the page keeps in step, and its place among the page's children.
     table: Option<(usize, Box<dyn Listing>)>,
@@ -108,7 +126,6 @@ impl Page {
             scroller: Scroller::new(id, bar),
             bar: bar.clone(),
             side: Pixels::ZERO,
-            snapped: false,
             parts: Vec::new(),
             table: None,
             frame_table: false,
@@ -126,13 +143,6 @@ impl Page {
     /// Pads the content this far in from either side of the centred page.
     pub(crate) fn side(mut self, pad: Pixels) -> Self {
         self.side = pad;
-        self
-    }
-
-    /// Sets the side padding on whole pixels, so content laid out from one width ends on the
-    /// same pixel at either side.
-    pub(crate) fn snapped(mut self) -> Self {
-        self.snapped = true;
         self
     }
 
@@ -421,10 +431,7 @@ impl RenderOnce for Page {
                 None => child,
             }
         });
-        let sides = match self.snapped {
-            true => Chrome::snapped_sides(self.side, window, cx),
-            false => Chrome::sides(self.side, window, cx),
-        };
+        let sides = Chrome::sides(self.side, window, cx);
         let hero = sticky.zip(fold).map(|(sticky, (fold, above))| {
             let pad = sticky.heights.pad;
             StickyHero::new(sticky.hero, fold, above, &self.bar, sides, pad).centred(centred)

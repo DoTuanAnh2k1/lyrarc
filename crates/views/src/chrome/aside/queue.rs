@@ -866,7 +866,7 @@ impl QueuePanel {
             Whence::CollectionRadio(RadioSeed::Playlist) => Destination::Playlist(id),
             Whence::CollectionRadio(RadioSeed::Artist) => Destination::Artist(id),
             Whence::Saved | Whence::Local => Destination::Library(LibraryTab::Songs),
-            // A station has no page, and Home is where its stations are listed.
+            // A station has no page of its own, so it leads Home.
             Whence::Station => Destination::Home,
         };
         let name = match origin.whence {

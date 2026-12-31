@@ -116,6 +116,8 @@ pub struct Search {
     /// search and ranks each kind in as it lands. The search page's own search asks for the whole
     /// answer, keeps its hits until all of it is in and shows the early kinds in its columns alone.
     suggesting: bool,
+    /// Whether the artist hits are drawn, so the portraits they lack are worth fetching.
+    portrayed: bool,
     loading: bool,
     error: Option<String>,
     session: Entity<Session>,
@@ -166,6 +168,7 @@ impl Search {
             hits: Vec::new(),
             preview_hits: None,
             suggesting: true,
+            portrayed: true,
             loading: false,
             error: None,
             session,
@@ -182,6 +185,13 @@ impl Search {
     pub fn with_column_previews(mut self) -> Self {
         self.suggesting = false;
         self
+    }
+
+    /// Makes this a search whose songs alone are drawn. It asks for the whole answer, hands its
+    /// early songs on through [`songs`](Self::songs) and leaves the artists' portraits unread.
+    pub fn for_songs(mut self) -> Self {
+        self.portrayed = false;
+        self.with_column_previews()
     }
 
     pub fn query(&self) -> &str {
@@ -210,6 +220,15 @@ impl Search {
 
     pub fn of(&self, kind: Kind) -> impl Iterator<Item = &Hit> {
         self.hits.iter().filter(move |hit| hit.kind() == kind)
+    }
+
+    /// The songs found so far, best first, with the early ones of an answer still on its way.
+    pub fn songs(&self) -> impl Iterator<Item = &Hit> {
+        self.preview_hits
+            .as_deref()
+            .unwrap_or(&self.hits)
+            .iter()
+            .filter(|hit| hit.kind() == Kind::Song)
     }
 
     pub fn best(&self) -> Option<&Hit> {
@@ -447,6 +466,9 @@ impl Search {
     /// Fetches the portraits of the artist hits that have none, each from the client of the
     /// shelf its id belongs to, since a provider refuses a batch holding another's ids.
     fn fetch_portraits(&mut self, cx: &mut Context<Self>) {
+        if !self.portrayed {
+            return;
+        }
         let wanted: Vec<ItemId> = self
             .hits
             .iter()

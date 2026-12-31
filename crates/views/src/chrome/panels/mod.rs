@@ -30,6 +30,8 @@ pub(crate) use self::tools::Look;
 use self::tools::tool;
 use crate::shared::nav::{nav_icon, nav_row};
 
+/// The icon of a sidebar row, sized to go with the row's larger text.
+const ROW_ICON: Pixels = px(20.);
 /// How quickly a grabbed item shrinks into the card it is held as.
 const SHRINK: SpringConfig = ui::spring(0.38, 0.);
 /// How quickly a held item's name, card and shadow come and go, and where they start among a
@@ -1212,7 +1214,11 @@ pub(crate) fn face(item: Item, slot: Slot, variant: Variant, id: SharedString, c
     let glyph = icon(item);
     let button = match (slot.stacks(), variant) {
         (true, Variant::Full) => {
-            return nav_row(id, key, theme.muted_foreground, accent).icon(glyph);
+            return nav_row(id, key, theme.muted_foreground, accent)
+                .icon(glyph)
+                .icon_size(ROW_ICON)
+                .h(theme.metrics.row)
+                .text_size(theme.text(Text::Heading));
         }
         (true, Variant::Compact) => {
             return nav_icon(id, key, glyph, theme.muted_foreground, accent);
