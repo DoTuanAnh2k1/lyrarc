@@ -560,6 +560,10 @@ struct WindowStyle {
     os_fullscreen: bool,
 }
 
+/// The frame rate cap of a window behind others unless settings.toml says otherwise. Nobody looks at
+/// it closely, and Now playing would draw at the display's full rate there for as long as it plays.
+const BEHIND_FRAME_RATE: u32 = 30;
+
 /// The `[motion]` table: animation and frame rate.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
@@ -1019,7 +1023,7 @@ impl Default for Motion {
         Self {
             reduce: Stillness::default().id().to_owned(),
             pace: Pace::default().id().to_owned(),
-            battery_saver: 0,
+            battery_saver: BEHIND_FRAME_RATE,
             frame_cap: 0,
         }
     }

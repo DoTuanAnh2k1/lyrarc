@@ -10,6 +10,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - The ambient background in Now playing shows the cover's colors instead of a near black.
+- Now playing uses less CPU, and a window behind others draws at most 30 frames a second.
 
 ### Fixed
 

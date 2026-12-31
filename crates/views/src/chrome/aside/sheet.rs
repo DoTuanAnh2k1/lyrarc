@@ -95,6 +95,9 @@ const BREAK_SAME: Duration = Duration::from_secs(1);
 // karaoke sweep ceiling
 const KARAOKE_HZ: u32 = 45;
 const KARAOKE_FRAME: Duration = Duration::from_nanos(1_000_000_000 / KARAOKE_HZ as u64);
+/// How many ticks of the shared 120 Hz clock pass between two frames of the sweep, which makes 30 a
+/// second.
+const SWEEP_TICKS: u32 = 4;
 /// The finest step a rising word moves by, in device pixels, the eighth of a pixel its glyphs
 /// are drawn at.
 const RISE_STEP: f32 = 0.125;
@@ -627,16 +630,19 @@ impl LyricsSheet {
             true => None,
             false => self.settings.read(cx).battery_saver(),
         };
-        // Rising letters and a plain sheet move a pixel or two over a second, which only reads as
-        // smooth on every frame the display draws. A timer of its own beats against the display and stutters.
-        if saved.is_none() && ui::motion::animates(cx) {
-            window.request_animation_frame();
-            return;
-        }
-        let interval = KARAOKE_FRAME.max(saved.unwrap_or_default());
-        let wait = interval.saturating_sub(self.swept_frame.elapsed());
+        // The sweep and a plain sheet move slowly for as long as a song lasts, and a frame of them
+        // draws the whole sheet. They keep to the clock the cover and the background move by, so
+        // all three share their frames.
+        let timer = match saved.is_none() && ui::motion::animates(cx) {
+            true => crate::shared::animation::next(SWEEP_TICKS, cx),
+            false => {
+                let interval = KARAOKE_FRAME.max(saved.unwrap_or_default());
+                let wait = interval.saturating_sub(self.swept_frame.elapsed());
+                cx.background_executor().timer(wait)
+            }
+        };
         self.sweeping = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(wait).await;
+            timer.await;
             this.update(cx, |this, cx| {
                 this.swept_frame = Instant::now();
                 this.sweeping = None;

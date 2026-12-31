@@ -48,8 +48,12 @@ const COME: SpringConfig = ui::spring(0.5, 0.);
 const GO: SpringConfig = ui::spring(0.35, 0.);
 /// How far from its target a value still counts as having reached it.
 const REST: f32 = 1e-3;
-/// How many ticks of the shared 120 Hz clock pass between two frames of the sound.
+/// How many ticks of the shared 120 Hz clock pass between two frames of the sound: 60 a second
+/// while the cover jolts, and half as many while only its waves run out, which move slowly enough.
 const PACE: u32 = 2;
+const EASY_PACE: u32 = 4;
+/// How long after a hit the cover still jolts.
+const JOLTING: Duration = Duration::from_millis(130);
 /// How often a song that makes no sound is listened to again.
 const LISTEN: Duration = Duration::from_millis(250);
 /// What stands in the middle: the cover's pictures, from the smallest to the largest.
@@ -150,6 +154,14 @@ impl Halo {
         }
     }
 
+    /// How many ticks to wait for the next frame of the sound.
+    fn pace_now(&self) -> u32 {
+        match (self.hits.last()).is_some_and(|hit| hit.elapsed() < JOLTING) {
+            true => PACE,
+            false => EASY_PACE,
+        }
+    }
+
     /// Whether the bass hit since the last frame, which the first look at it cannot tell.
     fn hit(&mut self, pulse: Pulse) -> bool {
         (self.kicks.replace(pulse.kicks)).is_some_and(|before| before != pulse.kicks)
@@ -164,7 +176,7 @@ impl Render for Halo {
         };
         self.pace = self.step(face.sounds).map(|wait| {
             let timer = match wait.is_zero() {
-                true => animation::next(PACE, cx),
+                true => animation::next(self.pace_now(), cx),
                 false => cx.background_executor().timer(wait),
             };
             cx.spawn(async move |this, cx| {
